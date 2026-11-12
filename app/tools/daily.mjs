@@ -88,7 +88,7 @@ async function main() {
   const picks = rows
     .filter((r) => !have.has(r.id) && r.duration >= 4 && r.duration <= 60 && r.likes >= MIN_LIKES)
     .sort((a, b) => b.likes - a.likes)
-    .filter((r) => { const k = r.music || r.id; if (seenMusic.has(k)) return false; seenMusic.add(k); return true; })
+    .filter((r) => { const k = (r.music || r.id) + '|' + (r.author || ''); if (seenMusic.has(k)) return false; seenMusic.add(k); return true; })
     .slice(0, MAX_NEW * 3); // 多取一些，给视觉筛选留余量
   log(`候选 ${rows.length} 条，初筛后 ${picks.length} 条进入下载`);
   if (!picks.length) { log('今天没有新的合格视频'); return finish(existing, []); }
