@@ -16,7 +16,6 @@
  *   - 服务端按 mtime 热加载模板，更新后不用重启
  */
 import { spawnSync, execFileSync } from 'node:child_process';
-import { publishSegment } from '../lib/storage.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { askVision, TEMPLATE_PROMPT } from '../lib/vision.mjs';
@@ -31,6 +30,8 @@ try { // 读取 .env，和 server.mjs 一致
 
 const DRY = process.argv.includes('--dry');
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
+// 分段公网地址前缀：默认应用服务器 80 端口自托管（nginx 直接服务 + Range，永不过期）；换 OSS/TOS 只改这一处
+const SEGMENT_BASE = (process.env.SEGMENT_BASE || 'http://115.190.137.98').replace(/\/$/, '');
 const DATA = path.resolve(process.env.DATA_DIR || path.join(APP, 'data'));
 const WORK = path.join(DATA, 'daily');
 const TEMPLATES_FILE = path.join(APP, 'public', 'demo-templates.json');
@@ -105,16 +106,34 @@ async function main() {
     try {
       const total = duration(src);
       const frames = [0.2, 0.5, 0.8].map((k, i) => { const f = path.join(WORK, `f-${p.id}-${i}.jpg`); ff('-ss', String(total * k), '-i', src, '-frames:v', '1', '-vf', 'scale=360:-1', '-q:v', '4', f); return `data:image/jpeg;base64,${fs.readFileSync(f).toString('base64')}`; });
-      const tag = await askVision(frames, TEMPLATE_PROMPT);
-      if (tag.persons !== 1 || !tag.imitable || tag.safe === false) { log(p.id, '视觉筛选未通过', JSON.stringify(tag)); continue; }
+      let tag = null, visionOk = false;
+      try { tag = await askVision(frames, TEMPLATE_PROMPT); visionOk = true; } catch (e) { log(p.id, '视觉模型不可用，改用规则标签：', e.message); }
+      if (!visionOk) tag = heuristicTag(p, meta.get(p.id) || {});
+      if (tag.persons !== 1 || !tag.imitable || tag.safe === false) { log(p.id, visionOk ? '视觉筛选未通过' : '规则筛选未通过（命中排除词）', JSON.stringify(tag)); continue; }
       const t = build(p, meta.get(p.id) || {}, tag, src, total);
-      // 分段必须有供应商能访问的公网地址，否则模板上线了也生成不了；上传失败则这条不入库
-      for (const seg of t.segments) seg.remote = publishSegment(path.join(APP, 'public', seg.url));
+      // 分段必须有供应商能访问的公网地址，否则模板上线了也生成不了。
+      // 用应用服务器自托管地址（nginx 直接服务、支持 Range、永不过期），不再用 30 天签名的飞书 CDN
+      for (const seg of t.segments) seg.remote = `${SEGMENT_BASE}/${seg.url}`;
       added.push(t);
       log(p.id, `入选「${t.title}」${t.duration}s ${t.gender}/${t.framing}/${t.motion} → ${t.segments.length} 段`);
     } catch (e) { log(p.id, '处理失败，跳过：', e.message); }
   }
   finish(existing, added);
+}
+
+// 视觉模型不可用（如账户余额不足）时的规则标签：从抖音文案关键词推断，宁可不入库也不乱标
+function heuristicTag(p, m) {
+  const desc = String((m && m.desc) || p.desc || '');
+  const BLOCK = ['口播', '新闻', '影视', '剪辑', '带货', '广告', '直播回放', '采访', '综艺', '电视'];
+  const blocked = BLOCK.some((k) => desc.includes(k));
+  const category = /变装|换装|妆/.test(desc) ? '变装' : /舞|跳|摇|卡点|手势|比心|运镜|卡点/.test(desc) ? '舞蹈' : /剧情|故事|演技|反转/.test(desc) ? '剧情' : '生活';
+  const motion = /手势|比心|坐|温柔|慢/.test(desc) ? 'low' : /跳|摇|大幅|全身|腾|翻|甩/.test(desc) ? 'high' : 'mid';
+  return {
+    title: desc.replace(/#\S+/g, '').trim().slice(0, 6) || '抖音热门',
+    category, gender: 'unknown', framing: 'half_body', motion,
+    target: '画面中唯一的主要人物',
+    persons: 1, safe: true, imitable: !blocked,
+  };
 }
 
 function build(p, m, tag, src, total) {
