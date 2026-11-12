@@ -7,9 +7,9 @@ const STYLE={pos:'bottom',anim:'type',tone:'normal',text:'我裂开了'};
 
 export function memePage(){
  return `<div class="shell meme-page">
-  <header class="page-heading meme-head"><div><span class="eyebrow">HOT MEME GIF</span><h1 class="display-title">热梗，<em>动起来。</em></h1><p>挑 3 秒片段，配一句热榜文案，直接出 GIF。不消耗生成额度。</p></div><a class="wy-button" href="#/">回到首页 <span class="btn-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span></a></header>
+  <header class="page-heading meme-head"><div><span class="eyebrow">HOT MEME GIF</span><h1 class="display-title">热梗，<em>动起来。</em></h1><p>挑 3 秒片段，配一句热榜文案，直接出 GIF。</p></div><a class="wy-button" href="#/">回到首页 <span class="btn-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span></a></header>
   <div class="meme-grid">
-   <div class="meme-stage"><canvas id="meme-canvas" width="${GIF_LIMITS.maxW_meme}" height="746" aria-label="动图预览"></canvas><div class="meme-stage-bar"><span id="meme-status">改文案、换样式都会实时预览</span><button class="wy-button" id="meme-gen">生成动图</button></div></div>
+   <div class="meme-stage"><canvas id="meme-canvas" width="${GIF_LIMITS.maxW_meme}" height="746" aria-label="动图预览"></canvas><div class="meme-stage-bar"><span id="meme-status"></span><button class="wy-button" id="meme-gen">生成动图</button></div></div>
    <div class="meme-controls">
     <div class="meme-block"><span class="meme-label">文案 <small>最多 18 字</small></span><input id="meme-text" class="meme-input" maxlength="18" value="我裂开了" placeholder="写一句你想配的字"><div class="meme-chips" id="meme-hots"></div></div>
     <div class="meme-block"><span class="meme-label">文字位置</span><div class="seg" id="seg-pos"><button data-v="top">顶部</button><button data-v="mid">中间</button><button data-v="bottom" class="on">底部</button></div></div>

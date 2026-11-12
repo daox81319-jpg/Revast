@@ -1,7 +1,7 @@
 import {sortTemplates,clothingPolicy,taskPhase,fullCaption,sampleCaption,validatePhoto,nextObstacleSpeed,canCreate,restoreTask,taskTitle} from './core.js?v=up1';
 import {icon} from './icons.js?v=refine1';
 import {gifEncode,gifIndexFrame,gifPalette,GIF_LIMITS} from './gif.js?v=meme4';
-import {memePage,mountMeme} from './meme.js?v=srv3';
+import {memePage,mountMeme} from './meme.js?v=srv4';
 import {mountWaitGame,waitGameStats} from './waitgame.js?v=fruit9';
 const $=s=>document.querySelector(s);
 const API_BASE=(()=>{try{return (window.RECAST_API_BASE||'').replace(/\/$/,'');}catch{return '';}})();
@@ -92,8 +92,8 @@ function home(){
  <div class="input-group"><span class="input-label"><b>01</b> 你的照片 ${draftPhoto?'<button class="remove-photo" data-action="remove-photo" aria-label="移除上传的照片">移除</button>':''}</span><button class="input-tile photo-tile ${draftPhoto?'has-photo':''}" data-action="upload" id="drop-zone">${draftPhoto?`<img src="${photoURL}" alt="已上传的照片"><span><strong>主角已就位</strong><small>点击更换照片</small></span><span class="tile-status">${icon('check')}</span>`:`<span class="tile-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.4"/><circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.4"/><path d="m4 18 5-5 4 4 3-3 4 4" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span><span><strong>${isChecking?'正在检查照片…':'放上你的照片'}</strong><small>拖入也可以 · JPG / PNG / WebP / HEIC</small></span><span class="tile-plus">${icon('plus')}</span>`}</button></div>
  <div class="input-group"><span class="input-label"><b>02</b> 你的片段</span><button class="input-tile template-tile ${chosen?'has-template':''}" data-action="browse-templates">${templateTileHTML(chosen)}</button></div></div>
  <p class="inline-error" role="alert">${esc(uploadError)}</p><div class="composer-footer"><span><span class="tiny-spark">${icon('spark')}</span> ${draftPhoto&&chosen?'照片与片段已就位':'只换主角 · '+(apiConfig.resolution||'720p')}</span><button class="wy-button generate-button" data-action="generate" ${submitting?'disabled':''}>${submitting?'正在提交…':'让我出场'} <span class="btn-icon">${icon('arrowUpRight')}</span></button></div></section>
- <p class="preview-note">上传照片后点「让我出场」，直接生成视频。<button data-action="sample-identity">用原创形象试一次</button><button data-action="live-delivery">看真实成片</button></p>
- <a class="meme-entry" href="#/meme"><span class="meme-entry-icon">🔥</span><span><b>热梗动图工坊</b><small>挑 3 秒 + 一句热榜文案，直接出 GIF，不花额度</small></span><span class="btn-icon">▶</span></a></section>
+ <p class="preview-note">上传照片后点「让我出场」，直接生成视频。<button data-action="sample-identity">用原创形象试一次</button></p>
+ <a class="meme-entry" href="#/meme"><span class="meme-entry-icon">🔥</span><span><b>热梗动图工坊</b><small>挑 3 秒 + 一句热榜文案，直接出 GIF</small></span><span class="btn-icon">▶</span></a></section>
  <section class="template-library" id="templates"><div class="library-heading"><h2>你的下一幕。<span>选一个片段，让灵感先动起来。</span></h2><div class="filters" role="group" aria-label="模板分类">${['全部','变装','舞蹈','剧情','生活'].map(c=>`<button class="filter ${category===c?'active':''}" data-action="filter" data-category="${c}" aria-pressed="${category===c}">${c}</button>`).join('')}</div></div>${recoBanner()}<div class="card-grid">${list.length?list.map((t,i)=>card(t,i)).join(''):'<p class="grid-empty">这个分类暂时没有片段，换个分类看看。</p>'}</div></section></div>`;
 }
 function detail(id){const t=getTemplate(id);if(!t)return missing();selectedTemplate=id;queueMicrotask(()=>go(''));return home();}
@@ -157,7 +157,7 @@ function resultView(id){
 }
 function worksView(){
  const sorted=tasks.slice().sort((a,b)=>b.createdAt-a.createdAt);
- return `<div class="shell works-page"><header class="page-heading works-heading"><div><h1 class="display-title">你的<em>工作室</em></h1><p class="works-meta"><span class="collection-count">${sorted.length?sorted.length+' 次创作与演练':'还没有作品'}</span><button class="meta-help" data-action="storage-help" aria-label="作品保存在哪里" title="作品保存在当前浏览器，换设备或清缓存后看不到">${icon('info')}</button></p></div><a class="wy-button" href="#/"><span class="btn-icon">${icon('plus')}</span>开始新创作</a></header>
+ return `<div class="shell works-page"><header class="page-heading works-heading"><div><h1 class="display-title">你的<em>工作室</em></h1></div><a class="wy-button" href="#/"><span class="btn-icon">${icon('plus')}</span>开始新创作</a></header>
  ${sorted.length?`<div class="card-grid works-grid">${sorted.map((t,i)=>card(getTemplate(t.templateId),i,t)).join('')}</div>`:`<div class="empty-state studio-empty"><div class="empty-film" aria-hidden="true"><i>${icon('spark')}</i><i>${icon('film')}</i><i>${icon('arrowUpRight')}</i></div><h2>第一条作品，<em>就从你开始。</em></h2><p>放上一张照片，挑个喜欢的片段。<br>不需要会拍，也不需要会剪。</p><a class="wy-button" href="#/">去挑个片段 <span class="btn-icon">${icon('arrowRight')}</span></a><small>作品会保存在当前浏览器中</small></div>`}</div>`;
 }
 function missing(){return `<div class="shell"><div class="empty-state studio-empty"><div class="rest-symbol" aria-hidden="true">${icon('undo')}</div><span class="eyebrow">LET’S FIND YOUR SCENE</span><h1>这一幕，暂时没找到。</h1><p>先回到工作室，其他作品还在。</p><a href="#/works" class="wy-button">回到我的作品 <span class="btn-icon">${icon('arrowUpRight')}</span></a></div></div>`}
