@@ -33,6 +33,9 @@ app/
 ├── tools/
 │   ├── douyin-fetch.mjs     抖音热榜抓取 + 无水印下载
 │   ├── prepare-templates.mjs 原片 → 模板（转码、封面、切段）
+│   ├── daily.mjs           每日采集主流程（抓取→筛选→打标→转码→入库）
+│   ├── daily-and-push.sh    采集 + 推送线上（给 cron 用）
+│   ├── push-remote.sh       rsync 模板与素材到服务器
 │   └── e2e.mjs              端到端验收脚本
 └── data/                    运行时生成：任务状态、成片（需持久化、需备份）
 ```
@@ -84,6 +87,28 @@ PICKS=picks.json RAW=out/raw node tools/prepare-templates.mjs   # 生成模板
 ```
 
 `prepare-templates.mjs` 只负责转码和切段。分段要上传到供应商能访问的公网存储，再把地址写进 `segments[].remote`（见第六节第 2 条）。
+
+### 采集环境要求（本机 Mac）
+
+| 依赖 | 说明 |
+|---|---|
+| Node 20+ | 系统 node 即可 |
+| ffmpeg | 转码/切段用；没有的话下载静态版放到 `runtime/ffmpeg`，跑的时候传 `FFMPEG=` 路径 |
+| Google Chrome | 无头打开抖音页面，让页面自己完成 a_bogus 签名 |
+| 抖音登录态 | **风控升级后必须**：先跑 `node tools/douyin-fetch.mjs login`，弹出 Chrome 窗口扫码登录，登录态存在 `app/data/chrome-profile`，之后无头采集复用；过期后重跑 |
+
+每日采集的环境变量（cron 里已配好）：
+
+```bash
+FFMPEG=/path/to/runtime/ffmpeg    # ffmpeg 路径
+SEGMENT_BASE=http://115.190.137.98  # 分段公网地址前缀（服务器自托管）
+MAX_TEMPLATES=200                 # 在线模板总数上限
+DAILY_MAX_NEW=40                  # 每轮最多新增
+KEEP_DAYS=60                      # 模板在线天数
+MIN_LIKES=20000                   # 点赞准入线
+```
+
+视觉模型（账户余额）不可用时，daily.mjs 自动改用规则标签（文案关键词推断），不会一条都采不进来；标签质量会下降，余额恢复后自动恢复视觉打标。
 
 ## 五、部署（给研发）
 
