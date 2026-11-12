@@ -1,0 +1,39 @@
+{
+  "testedAt": 1792162115,
+  "model": "doubao-seedance-2-0-fast-260128",
+  "resolution": "720p",
+  "probe": "availability_only_not_person_replacement",
+  "attempts": [
+    {
+      "endpoint": "/responses",
+      "status": 500,
+      "response": {
+        "error": {
+          "message": "input is required (request id: 74d6497236951aac5f83b8a491409b58)",
+          "type": "api_error",
+          "param": "",
+          "code": "invalid_request"
+        }
+      }
+    },
+    {
+      "endpoint": "/responses",
+      "status": 404,
+      "response": {
+        "error": {
+          "message": "openai_error",
+          "type": "bad_response_status_code",
+          "param": "",
+          "code": "bad_response_status_code"
+        }
+      }
+    },
+    {
+      "endpoint": "/contents/generations/tasks",
+      "status": 404,
+      "response": {
+        "body": "404 page not found"
+      }
+    }
+  ]
+}

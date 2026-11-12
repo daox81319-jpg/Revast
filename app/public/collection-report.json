@@ -1,0 +1,58 @@
+{
+  "collectedAt": 1792157118,
+  "requested": 100,
+  "count": 0,
+  "coverage": "近7天热榜话题搜索候选集；不是全站全集",
+  "source": "fooyun/douyin-downloader-2 public search",
+  "attempts": [
+    {
+      "keyword": "英雄联盟S16世界赛开赛",
+      "items": 0,
+      "status_code": 2483
+    },
+    {
+      "keyword": "喀纳斯秋日实况",
+      "items": 0,
+      "status_code": 2483
+    },
+    {
+      "keyword": "胜利山上望征途",
+      "items": 0,
+      "status_code": 2483
+    }
+  ],
+  "items": [],
+  "downloaded": 0,
+  "modelDiscovery": {
+    "authSuccess": true,
+    "modelCount": 39,
+    "videoModelsInList": 0,
+    "generationSubmitted": false
+  },
+  "publicVideoBoard": {
+    "count": 0,
+    "statusCode": 1
+  },
+  "videoSettings": {
+    "model": "doubao-seedance-2-0-fast-260128",
+    "resolution": "720p",
+    "ratio": "adaptive",
+    "providerBaseUrl": "https://www.autodl.art/api/v1/ark/v3",
+    "connectionVerified": true,
+    "status": "720p text-to-video succeeded; person replacement not tested",
+    "taskEndpoint": "https://www.autodl.art/api/v1/ark/v3/contents/generations/tasks"
+  },
+  "videoConnectivityTest": {
+    "model": "doubao-seedance-2-0-fast-260128",
+    "resolution": "720p",
+    "endpoint": "https://www.autodl.art/api/v1/ark/v3/contents/generations/tasks",
+    "taskId": "cgt-20261016225649-r6lsv",
+    "status": "succeeded",
+    "width": 720,
+    "height": 1280,
+    "duration": 4,
+    "downloadBytes": 1367708,
+    "purpose": "Connectivity test only; not person replacement",
+    "video": "assets/seedance-connectivity-720p.mp4"
+  }
+}

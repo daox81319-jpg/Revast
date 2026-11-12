@@ -1,0 +1,54 @@
+{
+  "platform": "TikTok",
+  "collectedAt": 1792245160,
+  "downloaded": 4,
+  "targetCount": 50,
+  "recentQualified": 0,
+  "note": "真实下载验证样本，均早于近7天，非全站榜单。",
+  "items": [
+    {
+      "id": "7690290550733278495",
+      "author": "Boo Boo",
+      "publishedAt": 1790535312,
+      "likes": 260200,
+      "sourceUrl": "https://www.tiktok.com/@booboothafoocloset/video/7690290550733278495",
+      "duration": 37.94,
+      "bytes": 5292696,
+      "sha256": "1ff5d166c345e42a97e9f5de10d74378da62ad8926b47ccec43253057e01701d",
+      "cover": "assets/tiktok-sample-0.jpg"
+    },
+    {
+      "id": "7608671292362935566",
+      "author": "Matt Hyams",
+      "publishedAt": 1771531874,
+      "likes": 506700,
+      "sourceUrl": "https://www.tiktok.com/@matthyams/video/7608671292362935566",
+      "duration": 43.33,
+      "bytes": 2004713,
+      "sha256": "d299bbebc3bbe16f12262607a997fa52a5c4c2ae216b81292cfd5a2913fee55e",
+      "cover": "assets/tiktok-sample-1.jpg"
+    },
+    {
+      "id": "7646483374982401294",
+      "author": "Art by AnnMarie",
+      "publishedAt": 1780335677,
+      "likes": null,
+      "sourceUrl": "https://www.tiktok.com/@annmarie.artworks/video/7646483374982401294",
+      "duration": 30.37,
+      "bytes": 2989202,
+      "sha256": "f031dff75a0c4df1ad85929facbab086ef0c7320b0c579800d6516841eb52ed4",
+      "cover": "assets/tiktok-sample-2.jpg"
+    },
+    {
+      "id": "7688107554844511501",
+      "author": "Aubs and Wood",
+      "publishedAt": 1790027056,
+      "likes": 36600,
+      "sourceUrl": "https://www.tiktok.com/@aubreygavelloo/video/7688107554844511501",
+      "duration": 54.47,
+      "bytes": 19776706,
+      "sha256": "7054a1a916cbbb20e450ecbbe43c15d462527347be103041e406f6e52fed483d",
+      "cover": "assets/tiktok-sample-3.jpg"
+    }
+  ]
+}

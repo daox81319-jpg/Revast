@@ -1,0 +1,290 @@
+.input-group.is-hint { animation: hintPulse 1.8s ease-out both; border-radius: 14px; }
+@keyframes hintPulse {
+  0% { box-shadow: 0 0 0 0 rgba(124,58,237,.34); }
+  55% { box-shadow: 0 0 0 10px rgba(124,58,237,0); }
+  100% { box-shadow: 0 0 0 0 rgba(124,58,237,0); }
+}
+/* RECAST 视觉修正层（2026-10-29）
+   只覆盖不改结构：图标统一、卡片信息层、封面模糊按钮、弹窗、进度、微信提示。
+   主色只留一个：--rc-accent；--rc-lime 仅用于「已完成」小圆点。 */
+
+:root {
+  --rc-accent: #7c3aed;
+  --rc-accent-strong: #6927d8;
+  --rc-accent-soft: #f1e9fd;
+  --rc-ink: #242226;
+  --rc-muted: #6f687a;
+  --rc-line: #eae6ee;
+}
+
+/* ---------- 图标 ---------- */
+.icon { width: 1em; height: 1em; display: inline-block; vertical-align: -0.135em; flex-shrink: 0; }
+.btn-icon { display: inline-flex; align-items: center; justify-content: center; }
+.btn-icon .icon { width: 1.05em; height: 1.05em; }
+.icon-action { display: inline-flex; align-items: center; gap: 6px; }
+.icon-action .icon { width: 15px; height: 15px; }
+.icon-only { width: 42px; height: 42px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
+.icon-only .icon { width: 19px; height: 19px; }
+.icon-button .icon { width: 20px; height: 20px; }
+.meta-help { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; color: #9c92ab; }
+.meta-help .icon { width: 15px; height: 15px; }
+.meta-help:hover { color: var(--rc-accent); background: var(--rc-accent-soft); }
+
+/* ---------- 主色统一 ---------- */
+.wy-root .generate-button { background: var(--rc-accent); border-color: var(--rc-accent); }
+.wy-root .generate-button:hover:not(:disabled) { background: var(--rc-accent-strong); border-color: var(--rc-accent-strong); }
+.generate-button > .btn-icon { width: auto; height: auto; background: none; color: inherit; }
+.generate-button:disabled > .btn-icon { background: none; color: inherit; }
+.selected-mark, .tile-status { background: var(--rc-accent); }
+.tile-status { background: none; color: var(--rc-accent); }
+.selected-mark .icon { width: 13px; height: 13px; }
+.tile-status .icon { width: 16px; height: 16px; }
+.template-card.selected .cover-button { outline: 2px solid var(--rc-accent); outline-offset: 3px; }
+.tiny-spark { color: var(--rc-accent); }
+.tiny-spark .icon { width: 16px; height: 16px; }
+.filter.active { background: var(--rc-accent-soft); color: var(--rc-accent-strong); }
+.side-rail .rail-button.active { background: var(--rc-accent-soft); color: var(--rc-accent); }
+
+/* ---------- 模板卡片：信息移到名称下方 ---------- */
+.card-body { padding-top: 9px; }
+.card-body h3 {
+  font-size: 13px; font-weight: 500; line-height: 1.45; margin: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rc-ink);
+}
+.card-meta {
+  display: flex; align-items: center; gap: 6px; margin-top: 3px;
+  font-size: 11px; color: var(--rc-muted); font-variant-numeric: tabular-nums;
+}
+.card-meta span { display: inline-flex; align-items: center; gap: 3px; }
+.card-meta .icon { width: 11px; height: 11px; opacity: .8; }
+.card-meta .dot { width: 2px; height: 2px; border-radius: 50%; background: currentColor; opacity: .45; }
+.work-state { display: block; margin-top: 4px; }
+.work-card .card-body h3 { padding-right: 0; }
+
+/* ---------- 封面：抖音标签模糊 + 去创作 ---------- */
+.template-kind {
+  background: rgba(20, 15, 28, 0.26) !important;
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 2px 10px rgba(12, 8, 20, 0.16);
+  font-weight: 500;
+}
+.cover-cta {
+  position: absolute; z-index: 3; right: 9px; bottom: 9px;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 11px; border-radius: 999px; font-size: 11px; font-weight: 500; color: #fff;
+  background: rgba(24, 18, 34, 0.32); border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  opacity: 0; transform: translateY(5px); transition: opacity .18s var(--wy-ease), transform .18s var(--wy-ease);
+  pointer-events: none;
+}
+.cover-cta .icon { width: 13px; height: 13px; }
+.cover-button:hover .cover-cta, .cover-button:focus-visible .cover-cta { opacity: 1; transform: none; }
+@media (hover: none) { .cover-cta { opacity: 1; transform: none; } }
+.cover-button:after { inset: 62% 0 0; }
+.cover-button { transition: box-shadow .18s var(--wy-ease); }
+
+/* ---------- 首页标题：中文 ---------- */
+.creation-start h1 { letter-spacing: -.6px; font-weight: 600; line-height: 1.3; }
+.creation-start h1 .hero-first { display: inline; color: var(--rc-ink); }
+.creation-start h1 em { font-style: normal; color: var(--rc-accent); letter-spacing: -.6px; font-family: inherit; font-size: 1em; }
+.hero-kicker { font-size: 11px; letter-spacing: .28em; color: var(--rc-muted); }
+.friend-note .icon { width: 13px; height: 13px; margin-left: 2px; }
+
+/* 悬浮吉祥物：轻微浮动 + 眨眼（自定义动效见交付说明） */
+.scene-friend .friend-body { animation: rc-float 5.6s var(--wy-ease) infinite; transform-origin: 102px 96px; }
+.scene-friend .friend-pupil { animation: rc-blink 6.4s infinite; transform-box: fill-box; transform-origin: center; }
+.scene-friend:hover .friend-body { animation-duration: 3.2s; }
+@keyframes rc-float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-7px) rotate(-1.4deg); } }
+@keyframes rc-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+
+/* ---------- 我的作品 ---------- */
+.works-heading .display-title em { font-style: normal; color: var(--rc-accent); font-family: inherit; }
+.works-meta { display: flex; align-items: center; gap: 6px; color: var(--rc-muted); font-size: 14px; }
+.works-meta .collection-count { font-size: 13px; }
+.library-note { display: none; }
+
+/* ---------- 结果页 ---------- */
+.result-hint { font-size: 12px; color: var(--rc-muted); margin-top: 8px; min-height: 0; }
+.result-hint:empty { display: none; }
+.result-page .display-title em { font-style: normal; font-family: inherit; color: var(--rc-accent); }
+
+/* ---------- 任务页进度 ---------- */
+.task-progress { margin: 16px 0 2px; }
+.progress-row { display: flex; flex-direction: column; gap: 7px; }
+.progress-track { height: 6px; border-radius: 999px; background: #ece7f3; overflow: hidden; }
+.progress-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8b52f2, #7c3aed); transition: width .45s var(--wy-ease); }
+.progress-label { font-size: 11px; color: var(--rc-muted); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.task-thumbs > div { position: relative; }
+.thumb-badge { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); padding: 2px 8px; border-radius: 999px; background: rgba(30,20,45,.68); color: #fff; font-size: 10px; line-height: 1.6; letter-spacing: .02em; pointer-events: none; }
+.thumb-pending { display: grid; place-items: center; width: 69px; height: 90px; border-radius: 9px; background: #efeaf6; border: 1px dashed #d8cfe6; color: #a99bbd; }
+.thumb-pending .icon { width: 22px; height: 22px; }
+.task-thumbs > span .icon { width: 16px; height: 16px; }
+
+/* ---------- 弹窗：加大、头部固定、滚动条隐藏 ---------- */
+dialog { width: 680px; max-width: min(680px, calc(100vw - 28px)); padding: 0; border-radius: 22px; overflow: hidden; }
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: 90dvh; }
+.dialog-top {
+  position: sticky; top: 0; z-index: 4; margin: 0; padding: 20px 28px 15px;
+  background: #fff; border-bottom: 1px solid #f0ecf5;
+}
+.dialog-top h2 { font-size: 21px; }
+.dialog-top .icon-button { display: inline-flex; align-items: center; justify-content: center; }
+#info-body, #publish-body {
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 28px 26px;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+#info-body::-webkit-scrollbar, #publish-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+#info-body > p:first-child, #publish-body > p:first-child { margin-top: 0; }
+.handoff-steps > div { padding: 13px 0; }
+.handoff-steps .icon-only { flex-shrink: 0; }
+.copy-fallback {
+  width: 100%; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--rc-line);
+  border-radius: 10px; font-size: 13px; line-height: 1.7; resize: vertical; background: #fbf9fe; color: var(--rc-ink);
+}
+
+/* ---------- 微信提示 ---------- */
+.wechat-note {
+  display: flex; flex-direction: column; gap: 4px; margin: 14px 0 0;
+  padding: 12px 14px; border-radius: 10px;
+  background: var(--rc-accent-soft); color: #5c3d8f; font-size: 12px; line-height: 1.7;
+}
+.wechat-note b { font-weight: 600; }
+
+/* ---------- 移动端 ---------- */
+@media (max-width: 700px) {
+  .creation-start h1 { letter-spacing: -.3px; }
+  .card-body h3 { font-size: 13px; }
+  .card-meta { font-size: 11px; }
+  .cover-cta { padding: 5px 9px; font-size: 10px; right: 7px; bottom: 7px; }
+  dialog { width: calc(100vw - 20px); max-width: calc(100vw - 20px); border-radius: 18px; }
+  .dialog-top { padding: 16px 18px 12px; }
+  .dialog-top h2 { font-size: 18px; }
+  #info-body, #publish-body { padding: 14px 18px 20px; }
+  .works-meta { font-size: 13px; }
+  .icon-only { width: 44px; height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-friend .friend-body, .scene-friend .friend-pupil { animation: none !important; }
+}
+
+/* ---------- 主色收敛：一个紫，一个近黑 ---------- */
+.wy-root .wy-button { background: var(--rc-accent); border-color: var(--rc-accent); }
+.wy-root .wy-button:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--rc-accent-strong); border-color: var(--rc-accent-strong); }
+.wy-root .wy-button[data-variant="secondary"] { background: var(--rc-accent-soft); color: var(--rc-accent-strong); border-color: #e2d3f8; }
+.publish-main > .btn-icon, .handoff-main > .btn-icon { background: none; color: inherit; width: auto; height: auto; }
+.selected-mark { background: #fff; color: var(--rc-accent); box-shadow: 0 2px 8px rgba(40, 20, 70, .18); }
+.tile-status { color: var(--rc-accent); background: var(--rc-accent-soft); }
+.friend-note { background: var(--rc-accent); color: #fff; }
+.friend-note .icon { color: #fff; }
+.empty-film i { background: var(--rc-accent-soft); color: var(--rc-accent); }
+.empty-film i:nth-child(2) { background: var(--rc-accent); color: #fff; }
+.empty-film i:nth-child(3) { background: #efe6fb; color: #9a6ce0; }
+
+/* ---------- 中文标题排版（英文原稿是大字号 + 负字距，中文要收回来） ---------- */
+.creation-start h1 {
+  font-size: clamp(34px, 4.1vw, 52px) !important;
+  font-weight: 600; line-height: 1.24; letter-spacing: 0 !important;
+  white-space: nowrap; margin-bottom: 14px;
+}
+.creation-start h1 em { margin-left: 0 !important; font-family: inherit !important; font-weight: 600; letter-spacing: 0 !important; }
+.page-heading .display-title { letter-spacing: -.8px; font-weight: 600; }
+.page-heading .display-title em { font-family: inherit !important; font-style: normal; font-weight: 600; }
+@media (max-width: 900px) {
+  .creation-start h1 { font-size: clamp(28px, 7.4vw, 38px) !important; white-space: normal; }
+}
+@media (max-width: 700px) {
+  .creation-start h1 { font-size: 31px !important; }
+  .page-heading .display-title { font-size: 34px; }
+}
+
+/* 中文标题里的强调词：不要衬线斜体 */
+.display-title em, .creation-start h1 em { font-family: inherit !important; font-style: normal !important; font-weight: 600; }
+/* 改写行的撤销按钮 */
+.caption-refine { flex-wrap: wrap; align-items: center; }
+.refine-undo { display: inline-flex; align-items: center; gap: 5px; margin-left: 2px; color: var(--rc-muted); font-size: 12px; }
+.refine-undo .icon { width: 13px; height: 13px; }
+.refine-undo:disabled { opacity: .45; }
+.pill-icon { display: inline-flex; }
+.pill-icon .icon { width: 13px; height: 13px; }
+/* 结果页动作条：允许换行但不留孤行 */
+.result-actions { flex-wrap: wrap; row-gap: 8px; }
+
+/* 微信提示里的复制链接按钮 */
+.wechat-note { flex-direction: row; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.wechat-note > span { flex: 1 1 220px; }
+.wechat-note b { display: block; margin-bottom: 2px; }
+.wechat-link {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  padding: 6px 11px; border-radius: 999px; border: 1px solid #d9c3f5;
+  background: #fff; color: var(--rc-accent-strong); font-size: 12px;
+}
+.wechat-link .icon { width: 13px; height: 13px; }
+
+/* 没生成成功的作品：封面压暗，不冒充成片 */
+.cover-button img.is-pending { filter: grayscale(1) brightness(.92); opacity: .45; }
+.cover-button img.is-pending + .template-kind { opacity: .8; }
+
+/* 失败时进度条不再用主色，避免看着像还在走 */
+.progress-row.is-failed .progress-track i { background: #e0607a; }
+.progress-row.is-failed .progress-label { color: #c04a63; }
+
+/* 中文标题在窄屏按语义整块换行（而不是「做一 / 条。」这种断法） */
+.page-heading .display-title em, .task-heading h1 em { display: inline-block; }
+@media (max-width: 430px) {
+  .page-heading .display-title, .task-heading h1 { font-size: 28px !important; letter-spacing: -.2px; line-height: 1.34; }
+  .page-heading .display-title em, .task-heading h1 em { margin-left: 0; }
+}
+@media (max-width: 360px) {
+  .page-heading .display-title, .task-heading h1 { font-size: 26px !important; }
+}
+
+/* 吉祥物交互：跟随/拖拽时用平滑过渡，避免抖动 */
+.scene-friend svg { transition: transform .18s var(--wy-ease); }
+.scene-friend .friend-pupil { transition: transform .12s linear; }
+
+/* 吉祥物：视线跟随用 CSS 变量，避免与眨眼动画抢 transform */
+.scene-friend .friend-eyes { transform: translate(var(--mx,0px), var(--my,0px)) scaleY(var(--meye,1)); transform-box: fill-box; transform-origin: center; transition: transform .16s var(--wy-ease); }
+html[data-mascot-mood="cool"] .scene-friend .friend-eyes { --meye: .62; }
+html[data-mascot-speed="slow"] .scene-friend .friend-body { animation-duration: 8.4s; }
+html[data-mascot-speed="lively"] .scene-friend .friend-body { animation-duration: 3s; }
+
+/* 角色设置（走说明弹窗） */
+.mascot-open { position: absolute; top: 2px; right: 8px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #ece2f7; background: #fff; color: #8b7ba6; font-size: 12px; opacity: 0; transition: opacity .18s; }
+.hero-intro { position: relative; }
+.hero-intro:hover .mascot-open, .mascot-open:focus-visible { opacity: 1; }
+.mp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f2ecf9; font-size: 12px; color: var(--rc-muted); }
+.mp-opts { display: inline-flex; gap: 4px; background: #f6f1fc; border-radius: 999px; padding: 3px; }
+.mp-opt { border: 0; background: transparent; border-radius: 999px; padding: 5px 12px; font-size: 12px; color: #6b5b7f; }
+.mp-opt.on { background: #fff; color: var(--rc-accent); font-weight: 600; box-shadow: 0 1px 4px rgba(60,30,100,.14); }
+.mp-note { font-size: 12px; color: #8b7ba6; line-height: 1.7; margin: 6px 0; }
+
+/* 吉祥物状态机：busy 加速摆动+眯眼，happy 蹦三下 */
+html[data-mascot-state="busy"] .scene-friend .friend-body { animation-duration: 2.2s; }
+html[data-mascot-state="busy"] .scene-friend .friend-eyes { --meye: .7; }
+html[data-mascot-state="happy"] .scene-friend svg { animation: rc-hop .62s var(--wy-ease) 3; }
+@keyframes rc-hop { 0%, 100% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-9px) rotate(-4deg); } 70% { transform: translateY(-2px) rotate(2deg); } }
+
+/* ---------- 弹窗内复制兜底 ---------- */
+.copy-inline { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--rc-line); border-radius: 12px; background: #fbf9fe; }
+.copy-inline-tip { font-size: 12px; line-height: 1.75; color: #7a6a88; margin-bottom: 8px; }
+.copy-inline .copy-fallback { margin-top: 0; }
+.handoff-steps button.small-button { display: inline-flex; align-items: center; gap: 6px; }
+.handoff-steps button.small-button svg { width: 15px; height: 15px; }
+
+/* 发布弹窗里的文案全文：点一下就全选，随时能手动复制 */
+.copy-preview {
+  display: block; width: 100%; margin: 8px 0 0; padding: 9px 11px;
+  border: 1px solid var(--rc-line); border-radius: 9px; background: #fff;
+  font: inherit; font-size: 12px; line-height: 1.7; color: var(--rc-ink);
+  white-space: pre-wrap; word-break: break-word; cursor: text;
+  max-height: 220px; overflow: auto;
+}
+.copy-preview:focus { outline: 2px solid var(--rc-accent-soft); outline-offset: 1px; }
+
+.grid-empty { grid-column: 1 / -1; padding: 36px 4px; color: #8b7f97; font-size: 13px; }
+
+.text-link { display: inline; padding: 0 2px; border: 0; background: none; color: #7a4fb0; font-size: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

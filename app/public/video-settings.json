@@ -1,0 +1,9 @@
+{
+  "model": "doubao-seedance-2-0-fast-260128",
+  "resolution": "720p",
+  "ratio": "adaptive",
+  "providerBaseUrl": "https://www.autodl.art/api/v1/ark/v3",
+  "connectionVerified": true,
+  "status": "720p text-to-video succeeded; person replacement not tested",
+  "taskEndpoint": "https://www.autodl.art/api/v1/ark/v3/contents/generations/tasks"
+}

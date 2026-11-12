@@ -1,0 +1,28 @@
+# ===== 密钥与本地配置（绝不入库）=====
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+
+# ===== 运行时数据：任务状态、成片、用户照片、日志 =====
+app/data/
+*.log
+
+# ===== 第三方平台媒体素材 =====
+# 抖音原片/封面/分段：版权归属抖音创作者，且体积 300MB+，不入库。
+# 需要时用 tools/douyin-fetch.mjs 重新采集，或用 tools/prepare-templates.mjs 处理自有素材。
+app/public/assets/dy/
+app/public/assets/tiktok-sample-*.jpg
+
+# ===== 未引用的历史测试素材 =====
+app/public/assets/tpl-*.mp4
+*.bak
+
+# ===== 部署备份与本地运行时 =====
+backups/
+runtime/
+node_modules/
+out/
+e2e-out/
+.DS_Store

@@ -1,0 +1,73 @@
+{
+  "kind": "nonhuman_reference_video_edit_not_real_person_test",
+  "model": "doubao-seedance-2-0-fast-260128",
+  "resolution": "720p",
+  "duration": 4,
+  "sourceTaskId": "cgt-20261016225649-r6lsv",
+  "createdAt": 1792245246,
+  "createUncertain": false,
+  "sourceQuery": {
+    "id": "cgt-20261016225649-r6lsv",
+    "model": "doubao-seedance-2-0-fast-260128",
+    "status": "succeeded",
+    "created_at": 1792162609,
+    "updated_at": 1792162693,
+    "content": {
+      "video_url": "[temporary media URL omitted]"
+    },
+    "seed": 35777,
+    "resolution": "720p",
+    "ratio": "9:16",
+    "duration": 4,
+    "framespersecond": 24,
+    "generate_audio": false,
+    "draft": false,
+    "service_tier": "default",
+    "execution_expires_after": 172800,
+    "usage": {
+      "completion_tokens": 87300,
+      "total_tokens": 87300
+    }
+  },
+  "sourceDownload": {
+    "path": "data/recast-edit-test/source.mp4",
+    "bytes": 1367708
+  },
+  "sourceAccessible": true,
+  "referenceImage": "data/recast-edit-test/yellow-reference.png",
+  "prompt": "严格编辑视频1。将视频1中的“画面中唯一的紫色圆头卡通火柴人”定义为目标A，图片1中的人物定义为新形象B。仅将目标A的完整人物形象替换为B，身份来源只使用图片1。使用图片1可见的完整形象与服饰；未展示部分沿用视频1。保持目标A原有动作、姿态、表情节奏、视线、位置与运动轨迹，不把图片1的姿势复制到视频。其他人物全部保持原样，不把B复制到配角，不新增或删除人物。保持视频1原有镜头顺序、切换时点、时长、速度、构图、运镜、背景、道具、文字及光照关系；不新增剧情或全局改风格。只重建目标A及必要遮挡边界，保留前后遮挡；匹配原片阴影、反射和接触关系。目标A转身、出画重入及跨镜头后仍为B，面部和服装稳定，不闪烁、不融合、不增生肢体。输出完整编辑片段，不输出对比拼图、静态照片或分屏。",
+  "taskId": "cgt-20261017215421-dlkc5",
+  "create": {
+    "id": "cgt-20261017215421-dlkc5"
+  },
+  "lastQuery": {
+    "id": "cgt-20261017215421-dlkc5",
+    "model": "doubao-seedance-2-0-fast-260128",
+    "status": "succeeded",
+    "created_at": 1792245266,
+    "updated_at": 1792245364,
+    "content": {
+      "video_url": "[temporary media URL omitted]"
+    },
+    "seed": 99258,
+    "resolution": "720p",
+    "ratio": "9:16",
+    "duration": 4,
+    "framespersecond": 24,
+    "generate_audio": false,
+    "draft": false,
+    "service_tier": "default",
+    "execution_expires_after": 172800,
+    "usage": {
+      "completion_tokens": 173700,
+      "total_tokens": 173700
+    }
+  },
+  "queryError": "<urlopen error [Errno 8] nodename nor servname provided, or not known>",
+  "terminal": "succeeded",
+  "download": {
+    "path": "data/recast-edit-test/output-720p.mp4",
+    "bytes": 1678313
+  },
+  "scope": "nonhuman-reference-video-edit-only"
+}

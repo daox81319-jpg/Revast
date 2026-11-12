@@ -1,0 +1,122 @@
+/* 热梗动图工坊 + 接梗小游戏 */
+
+/* ---------- 首页入口 ---------- */
+.meme-entry {
+  display: flex; align-items: center; gap: 12px; margin: 4px 0 8px;
+  padding: 12px 16px; border: 1px solid #ece2f7; border-radius: 16px;
+  background: linear-gradient(100deg, #faf5ff, #fff);
+  color: var(--rc-ink); text-decoration: none;
+  transition: border-color .18s var(--wy-ease), transform .18s var(--wy-ease);
+}
+.meme-entry:hover { border-color: #d8c2f2; transform: translateY(-1px); }
+.meme-entry-icon { font-size: 18px; line-height: 1; }
+.meme-entry span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.meme-entry b { font-size: 13px; font-weight: 600; }
+.meme-entry small { font-size: 11px; color: var(--rc-muted); }
+.meme-entry .btn-icon { color: var(--rc-accent); }
+
+/* ---------- 动图工坊 ---------- */
+.meme-page { padding-bottom: 40px; }
+.meme-head .display-title em { font-family: inherit; font-style: normal; color: var(--rc-accent); }
+.meme-grid { display: grid; grid-template-columns: 1fr minmax(320px, 380px); gap: 32px; align-items: start; }
+.meme-stage {
+  position: relative; padding: 18px; border-radius: 20px;
+  background: linear-gradient(160deg, #f7f1fd, #efe6fb);
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+#meme-canvas {
+  width: auto; max-width: 100%; max-height: 62vh;
+  border-radius: 14px; background: #12101a;
+  box-shadow: 0 18px 40px rgba(60, 30, 100, .18);
+}
+.meme-stage-bar { display: flex; align-items: center; gap: 12px; width: 100%; justify-content: space-between; }
+#meme-gen { white-space: nowrap; flex-shrink: 0; }
+#meme-status { min-width: 0; }
+@media (max-width: 700px) { .meme-stage-bar { gap: 10px; } #meme-gen { padding: 12px 18px; font-size: 13px; } }
+#meme-status { font-size: 12px; color: var(--rc-muted); }
+.meme-controls { display: flex; flex-direction: column; gap: 18px; }
+.meme-block { display: flex; flex-direction: column; gap: 8px; }
+.meme-label { font-size: 12px; color: var(--rc-muted); display: flex; justify-content: space-between; align-items: center; }
+.meme-label b { color: var(--rc-accent); font-variant-numeric: tabular-nums; }
+.meme-input {
+  width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid #e6dcf2;
+  font-size: 14px; background: #fff; color: var(--rc-ink);
+}
+.meme-input:focus { outline: none; border-color: var(--rc-accent); box-shadow: 0 0 0 3px rgba(124, 58, 237, .12); }
+.meme-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.meme-chip {
+  padding: 5px 10px; border-radius: 999px; border: 1px solid #ece2f7; background: #fff;
+  font-size: 12px; color: #5f4a78; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.meme-chip:hover { border-color: #cbb0ee; color: var(--rc-accent); }
+.seg { display: inline-flex; background: #f4eefb; border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button {
+  padding: 7px 13px; border-radius: 999px; border: 0; background: transparent;
+  font-size: 12px; color: #6b5b7f;
+}
+.seg button.on { background: #fff; color: var(--rc-accent); box-shadow: 0 1px 4px rgba(60, 30, 100, .12); font-weight: 600; }
+.meme-tpls { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.meme-tpls::-webkit-scrollbar { display: none; }
+.meme-tpl {
+  flex: 0 0 auto; width: 52px; height: 72px; padding: 0; border-radius: 10px; overflow: hidden;
+  border: 2px solid transparent; background: #eee6f7;
+}
+.meme-tpl img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.meme-tpl.on { border-color: var(--rc-accent); }
+.meme-tip { font-size: 11px; color: #9a8fac; }
+
+input[type="range"] { width: 100%; accent-color: var(--rc-accent); }
+
+/* ---------- 水果大丰收 ---------- */
+.wg-canvas { width: 100%; height: auto; border-radius: 14px; touch-action: none; cursor: none; outline: none; }
+.wg-canvas:focus, .wg-canvas:focus-visible { outline: none; box-shadow: none; }
+.wg-canvas:focus { border-color: #d9c4f0; }
+.wg-hud span { white-space: nowrap; }
+.wg-level { margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: #efe6fb; color: #7c3aed; font-size: 11px; font-style: normal; }
+.wg-lives { letter-spacing: 1px; font-size: 12px; color: #e5484d; }
+.wg-dex { display: flex; gap: 6px; margin: 8px 0 2px; font-size: 18px; }
+.wg-dex span { filter: grayscale(1); opacity: .32; }
+.wg-dex span.on { filter: none; opacity: 1; }
+.wg-title { font-weight: 600; }
+.wg-title b { color: var(--rc-accent); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.wg-hud { display: inline-flex; gap: 8px; margin-left: 14px; }
+.wg-combo, .wg-coins {
+  padding: 3px 9px; border-radius: 999px; background: #f2ecfb; color: #6b5b7f; font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.wg-combo.hot { background: var(--rc-accent); color: #fff; }
+.wg-over {
+  position: relative; margin-top: 12px; padding: 18px 20px; border-radius: 14px;
+  background: linear-gradient(120deg, #f7f1fd, #fff); border: 1px solid #ece2f7;
+}
+.wg-result h3 { font-size: 22px; margin: 6px 0 6px; letter-spacing: -.4px; }
+.wg-result p { font-size: 12px; color: var(--rc-muted); }
+.wg-result-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.wg-art { width: 220px; height: auto; margin-bottom: 6px; }
+
+@media (max-width: 900px) {
+  .meme-grid { grid-template-columns: 1fr; gap: 20px; }
+  #meme-canvas { max-height: 52vh; }
+  .meme-stage { padding: 12px; }
+}
+@media (max-width: 700px) {
+  .meme-entry small { display: none; }
+  .wg-hud { margin-left: 8px; }
+  .seg button { padding: 6px 10px; font-size: 11px; }
+  /* 手机：HUD 换行、画布给足高度，别让水果挤成一条缝 */
+  .game-topline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .wg-hud { display: flex; flex-wrap: wrap; gap: 6px; margin-left: 0; width: 100%; }
+  .wg-hud span { white-space: nowrap; }
+  .wg-combo, .wg-coins { padding: 2px 8px; font-size: 10px; }
+  .game-controls { gap: 8px; }
+}
+
+/* 窄屏防撑破：grid 轨道用 minmax(0,1fr)，长列表只在自身滚动 */
+.meme-grid { grid-template-columns: minmax(0,1fr) minmax(320px,380px); }
+.meme-stage, .meme-controls { min-width: 0; }
+.meme-tpls { max-width: 100%; min-width: 0; }
+@media (max-width: 900px) {
+  .meme-grid { grid-template-columns: minmax(0,1fr); }
+  .meme-page { overflow-x: clip; }
+  #meme-canvas { width: 100%; height: auto; max-height: 58vh; }
+}
