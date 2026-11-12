@@ -19,5 +19,6 @@ rsync -az --partial -e "ssh -i $KEY -o StrictHostKeyChecking=no -o ConnectTimeou
 echo "[$(date '+%F %T')] 同步完成"
 NODE_BIN="$APP/../runtime/node/bin/node"
 [ -x "$NODE_BIN" ] || NODE_BIN="$(command -v node)"
-n=$(curl -sk -m 15 "https://115.190.137.98:8787/api/templates" | "$NODE_BIN" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).length)}catch(e){console.log("解析失败")}})')
+# 注意：8787 只监听明文 HTTP（HTTPS 在 443/8443），这里必须用 http；校验失败不影响推送结果
+n=$(curl -s -m 15 "http://115.190.137.98:8787/api/templates" | "$NODE_BIN" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).length)}catch(e){console.log("解析失败")}})' || echo "校验跳过")
 echo "线上模板数：$n"
