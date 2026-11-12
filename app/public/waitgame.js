@@ -60,13 +60,12 @@ export function mountWaitGame(panel,{taskId,onToast=()=>{},onComplete=()=>{}}={}
     <span id="wg-combo" class="wg-combo">连击 ×1</span>
     <span id="wg-lives" class="wg-lives">❤❤❤</span>
     <span id="wg-coins" class="wg-coins">0 果币</span>
-    <button class="wg-sound" id="wg-sound" type="button" aria-label="音效开关">🔊</button>
     <button class="wg-pause" id="wg-pause" type="button">暂停</button>
    </span>
   </div>
   <canvas class="game-canvas wg-canvas" id="wg-canvas" width="760" height="420" tabindex="0" aria-label="接住掉下来的水果，躲开炸弹"></canvas>
   <div class="game-controls">
-   <span id="game-hint">拖动篮子接水果 · 金果五倍 · 炸弹掉命 · 不影响生成</span>
+   <span id="game-hint">拖动篮子接水果 · 金果五倍 · 炸弹掉命</span>
    <button class="small-button" id="wg-restart" type="button">重开</button>
   </div>
   <div class="wg-over" id="wg-over" hidden></div>`;
@@ -87,8 +86,6 @@ export function mountWaitGame(panel,{taskId,onToast=()=>{},onComplete=()=>{}}={}
  const hintEl=panel.querySelector('#game-hint');
  const overEl=panel.querySelector('#wg-over');
  const pauseBtn=panel.querySelector('#wg-pause');
- const soundBtn=panel.querySelector('#wg-sound');
- if(!soundOn())soundBtn.textContent='🔇';
 
  const got=new Set(store.dex.filter(x=>FRUITS.some(f=>f.id===x)));
  if(typeof CanvasRenderingContext2D!=='undefined'&&!CanvasRenderingContext2D.prototype.roundRect){
@@ -348,7 +345,7 @@ export function mountWaitGame(panel,{taskId,onToast=()=>{},onComplete=()=>{}}={}
   overEl.innerHTML=`<div class="wg-result"><span class="eyebrow">${isBest?'NEW RECORD':'本局结束'}</span><h3>${g.score} 分${isBest?' · 破了你的纪录':''}</h3>
    <p>本局 ${g.coins} 果币 · 最高连击 ${g.maxCombo} · 累计 ${store.coins} 果币 · 图鉴 ${got.size}/${FRUITS.length}</p>
    <p class="wg-dex">${FRUITS.map(f=>`<span class="${got.has(f.id)?'on':''}" title="${got.has(f.id)?'已收':'未收'}">${f.e}</span>`).join('')}</p>
-   <div class="wg-result-actions"><button class="wy-button" id="wg-again" type="button">再来一局</button><span class="fine-print">作品生成不受影响，随时回来看</span></div></div>`;
+   <div class="wg-result-actions"><button class="wy-button" id="wg-again" type="button">再来一局</button></div></div>`;
   overEl.querySelector('#wg-again').addEventListener('click',()=>{overEl.hidden=true;reset()});
   onToast(isBest?`新纪录 ${g.score} 分，攒了 ${g.coins} 果币。`:`这局 ${g.score} 分，再来一局？`);
  }
@@ -360,7 +357,7 @@ export function mountWaitGame(panel,{taskId,onToast=()=>{},onComplete=()=>{}}={}
   g.basketX=W/2;g.basketTarget=W/2;
   g.over=false;g.paused=false;g.locked=false;g.running=true;
   pauseBtn.disabled=false;pauseBtn.textContent='暂停';
-  hintEl.textContent='拖动篮子接水果 · 金果五倍 · 炸弹掉命 · 不影响生成';
+  hintEl.textContent='拖动篮子接水果 · 金果五倍 · 炸弹掉命';
   paintHud();
   cancelAnimationFrame(g.raf);
   g.raf=requestAnimationFrame(frame);
@@ -381,7 +378,6 @@ export function mountWaitGame(panel,{taskId,onToast=()=>{},onComplete=()=>{}}={}
   if(e.key==='ArrowLeft'){g.basketTarget=Math.max(g.basketW/2,g.basketTarget-36);e.preventDefault()}
   if(e.key==='ArrowRight'){g.basketTarget=Math.min(W-g.basketW/2,g.basketTarget+36);e.preventDefault()}
  });
- soundBtn.addEventListener('click',()=>{const on=soundOn();try{localStorage.setItem(SOUND_KEY,on?'off':'on')}catch{}soundBtn.textContent=on?'🔇':'🔊';if(!on)tone(880,.08,'sine',.05)});
  pauseBtn.addEventListener('click',()=>{
   if(g.locked)return;
   g.paused=!g.paused;pauseBtn.textContent=g.paused?'继续':'暂停';
