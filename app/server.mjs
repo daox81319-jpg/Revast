@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { askVision, PHOTO_PROMPT } from './lib/vision.mjs';
 import { rank, triage, scopeFor } from './lib/recommend.mjs';
+import { enhanceRank } from './lib/airec.mjs';
 import { renderGif, resolveLocalVideo, ffmpegReady, convertImageToJpeg } from './lib/gifserver.mjs';
 
 const run = promisify(execFile);
@@ -354,7 +355,8 @@ async function analyzePhoto(req, res) {
   if (!photo.ok) return json(res, photo.status || 400, { error: photo.text, code: 'INVALID_PHOTO' });
   let analysis = null;
   try { analysis = await askVision([input.photoDataUrl], PHOTO_PROMPT); } catch (e) { console.log('照片分析失败，回退热榜：', e.message); }
-  const r = rank(TEMPLATES, analysis);
+  // 规则预筛 + AI 精排（AI 挂了自动回退纯规则，详见 lib/airec.mjs）
+  const r = await enhanceRank(TEMPLATES, analysis);
   return json(res, 200, { analysis, scope: scopeFor(analysis), ...r });
 }
 
