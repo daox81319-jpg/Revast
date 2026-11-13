@@ -196,11 +196,11 @@ function applyMascot(){
 function mascotPanelHTML(){
  const st=mascotSettings();
  const opt=(k,v,label)=>`<button class="mp-opt ${st[k]===v?'on':''}" data-action="mascot-set" data-k="${k}" data-v="${v}">${label}</button>`;
- return `<p class="mp-note">这只角色是本项目自己画的 SVG，动作与配色都可改。外部素材站 metalforge.xyz 的导出是付费组件（€29），没有素材文件可下载。</p>
+ return `
  <div class="mp-row"><span>配色</span><div class="mp-opts">${opt('color','violet','紫')}${opt('color','sunset','橙')}${opt('color','mint','绿')}${opt('color','ink','灰')}</div></div>
  <div class="mp-row"><span>表情</span><div class="mp-opts">${opt('mood','curious','好奇')}${opt('mood','cool','酷')}</div></div>
  <div class="mp-row"><span>动作快慢</span><div class="mp-opts">${opt('speed','slow','慢')}${opt('speed','steady','常规')}${opt('speed','lively','活泼')}</div></div>
- <p class="mp-note">现在的动效：呼吸浮动、随机眨眼、瞳孔跟随鼠标、按住角色拖动可左右歪头。</p>`;
+ `;
 }
 function bindMascotPanel(){}
 function initMascot(){
