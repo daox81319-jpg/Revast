@@ -1,0 +1,39 @@
+# ===== Docker 构建上下文排除（减小镜像 / 防止密钥泄露）=====
+
+# --- 密钥与 .env（运行时经 -e / --env-file 注入，绝不打入镜像）---
+**/.env
+**/.env.*
+
+# --- 运行态数据（挂卷持久化，不烤进镜像）---
+app/data/
+
+# --- 开发 / 测试残留 ---
+app/node.log
+app/node.err
+app/node.pid
+app/test_node_db.mjs
+app/db_service/svc.log
+app/db_service/svc.err
+app/db_service/svc.pid
+app/db_service/verify.py
+app/db_service/verify_clean.py
+app/db_service/cleanup_test.py
+app/db_service/start_svc.py
+app/db_service/stop_svc.py
+**/__pycache__/
+**/*.pyc
+
+# --- 版本控制 ---
+.git/
+.gitignore
+
+# --- 文档与设计稿（运行时不需要）---
+design/
+技术设计文档.md
+线上部署说明.md
+README.md
+app/README.md
+
+# --- Docker 自身文件 ---
+Dockerfile
+.dockerignore

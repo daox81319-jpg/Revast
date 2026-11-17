@@ -9,6 +9,7 @@ import { askVision, PHOTO_PROMPT } from './lib/vision.mjs';
 import { rank, triage, scopeFor } from './lib/recommend.mjs';
 import { enhanceRank } from './lib/airec.mjs';
 import { renderGif, resolveLocalVideo, ffmpegReady, convertImageToJpeg } from './lib/gifserver.mjs';
+import { db, DbError } from './lib/db.mjs';
 
 const run = promisify(execFile);
 
@@ -47,7 +48,6 @@ loadTemplates();
 const PHOTO_LIMIT = 10 * 1024 * 1024;
 const BODY_LIMIT = 16 * 1024 * 1024;
 const TASK_ID = /^cgt-([0-9a-z]+)$/;
-const tasks = new Map();
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const FFPROBE = FFMPEG.replace(/ffmpeg$/, 'ffprobe') || 'ffprobe';
 const OUT_RES = (process.env.WAN_RESOLUTION || '720P').toUpperCase();   // 480P / 720P / 1080P
@@ -55,15 +55,9 @@ const OUT_RES_LABEL = OUT_RES.toLowerCase();
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(import.meta.dirname, 'data'));
 const TASK_DIR = path.join(DATA_DIR, 'tasks');
 fs.mkdirSync(TASK_DIR, { recursive: true });
-
-// 任务落盘：服务重启后仍能继续查询和下载
-function saveTaskState(id) {
-  const t = tasks.get(id);
-  if (t) fs.writeFileSync(path.join(TASK_DIR, `${id}.json`), JSON.stringify({ id, ...t, merging: undefined }));
-}
-for (const f of fs.readdirSync(TASK_DIR).filter((x) => x.endsWith('.json'))) {
-  try { const t = JSON.parse(fs.readFileSync(path.join(TASK_DIR, f), 'utf8')); tasks.set(t.id, t); } catch { /* 损坏文件跳过 */ }
-}
+// 任务与视频资产状态持久化到 MySQL（经 Python 数据服务），不再落 data/tasks/*.json 与 data/video-assets.json。
+// 启动时自检数据服务可用性：不可用仅告警不阻断（静态资源/模板/GIF 仍可服务，任务类接口会返回 503）。
+db.healthy().then((ok) => console.log(ok ? '[db] 数据服务已连接' : '[db] 警告：数据服务不可用，任务接口将返回 503')).catch(() => {});
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -201,12 +195,11 @@ async function registerAsset(dataUrl) {
   return assetId;
 }
 
-// 模板分段登记为视频资产：同一分段只登记一次，结果缓存到 data/video-assets.json
-const VIDEO_ASSET_FILE = path.join(DATA_DIR, 'video-assets.json');
-const videoAssets = (() => { try { return JSON.parse(fs.readFileSync(VIDEO_ASSET_FILE, 'utf8')); } catch { return {}; } })();
+// 模板分段登记为视频资产：同一分段只登记一次，结果持久化到 MySQL（video_assets 表，唯一键幂等）
 async function registerVideoAsset(seg) {
   if (process.env.VIDEO_ASSET === 'off') return null;
-  if (videoAssets[seg.src]) return videoAssets[seg.src];
+  const cached = await db.getVideoAsset(seg.src).catch(() => null);
+  if (cached) return cached;
   const groupId = await materialGroup();
   const r = await providerCall('/api/v1/material/upload', {
     method: 'POST',
@@ -214,9 +207,9 @@ async function registerVideoAsset(seg) {
   });
   const assetId = r.body?.data?.assetId;
   if (!assetId) { console.log('视频素材登记未成功，回退直传：', r.status, (r.text || '').slice(0, 200)); return null; }
-  videoAssets[seg.src] = `asset://${assetId}`;
-  fs.writeFileSync(VIDEO_ASSET_FILE, JSON.stringify(videoAssets, null, 1));
-  return videoAssets[seg.src];
+  const assetUri = `asset://${assetId}`;
+  // 并发下另一实例可能已登记，registerVideoAsset 会返回库内已有值（幂等）
+  return await db.registerVideoAsset(seg.src, assetUri).catch(() => assetUri);
 }
 
 
@@ -418,8 +411,15 @@ async function createTask(req, res) {
 
   const id = segments.length === 1 ? segments[0].providerId : `m${segments[0].providerId}`;
   const token = crypto.randomBytes(18).toString('base64url');
-  tasks.set(id, { token, createdAt: Date.now(), templateId: template.id, assetId, segments });
-  saveTaskState(id);
+  try {
+    await db.createTask({
+      id, token, templateId: template.id, engine: ENGINE, scope, resolution: OUT_RES_LABEL,
+      assetId: assetId || '', photoUrl: ENGINE === 'wan3' ? photoRef : '', segments,
+    });
+  } catch (e) {
+    console.error('[db] 建任务失败：', e.message);
+    return json(res, 503, { error: '任务暂存失败，请稍后重试。', code: 'DB_UNAVAILABLE' });
+  }
   return json(res, 201, { id: `cgt-${id}`, token, state: 'queued', kind: 'subject-swap', resolution: OUT_RES_LABEL, segments: segments.length, duration: template.duration });
 }
 
@@ -466,9 +466,9 @@ async function download(url, file) {
   fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
 }
 
-// 拼接：各段成片按顺序 concat（统一 720p/24fps 重编码，消除段间参数差异），再铺回原片音轨，按原片时长截齐
-async function mergeTask(id) {
-  const t = tasks.get(id);
+// 拼接：各段成片按顺序 concat（统一 720p/24fps 重编码，消除段间参数差异），再铺回原片音轨，按原片时长截齐。
+// 调用前须已 db.claimMerge 抢到锁；成功 db.finishMerge、失败 db.failMerge，DB 为唯一真相。
+async function mergeTask(id, t) {
   const template = TEMPLATE_MAP.get(t.templateId);
   const dir = path.join(TASK_DIR, id);
   fs.mkdirSync(dir, { recursive: true });
@@ -491,76 +491,94 @@ async function mergeTask(id) {
   if (audioSrc && fs.existsSync(audioSrc)) args.push('-map', `${parts.length}:a?`, '-c:a', 'aac', '-b:a', '128k', '-shortest');
   args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out);
   await run(FFMPEG, args, { maxBuffer: 1 << 24 });
+  await db.finishMerge(id, out);
   t.finalFile = out;
   t.mergedAt = Date.now();
-  saveTaskState(id);
 }
 
 async function queryTask(res, cgtId, token) {
   const m = TASK_ID.exec(cgtId);
   if (!m) return json(res, 404, { error: '任务不存在。', code: 'TASK_NOT_FOUND' });
   const id = m[1];
-  const local = tasks.get(id);
+  let local;
+  try { local = await db.getTask(id); }
+  catch (e) { return json(res, 503, { error: '任务查询暂时不可用。', code: 'DB_UNAVAILABLE' }); }
   if (!local || local.token !== token) return json(res, 403, { error: '任务凭证无效。', code: 'INVALID_TASK_TOKEN' });
   // 兼容旧版单段任务（没有 segments 字段）
   if (!local.segments) local.segments = [{ index: 1, providerId: id, status: 'QUEUED' }];
+  const segs = local.segments;
+  const body = { id: cgtId, kind: 'subject-swap', resolution: OUT_RES_LABEL, silent: false, segments: segs.length,
+    vendorStatus: segs.map((s) => s.status).join(',') };
+  // 拼接已失败（DB 记录的 mergeError）→ 直接报失败，不重试
+  if (local.mergeError) return json(res, 200, { ...body, state: 'failed', code: 'MERGE_FAILED', error: '分段已生成，拼接失败：' + local.mergeError });
   try {
-    await Promise.all(local.segments.map(refreshSegment));
+    await Promise.all(segs.map(refreshSegment));
   } catch {
     return json(res, 502, { error: '状态查询暂时不可用。', code: 'QUERY_FAILED' });
   }
-  saveTaskState(id);
-  const segs = local.segments;
+  try { await db.updateSegments(id, segs); } catch { /* 段状态回写失败不阻断响应 */ }
   const done = segs.filter((s) => s.status === 'SUCCESS').length;
   const failed = segs.find((s) => s.status === 'FAILED');
-  const body = { id: cgtId, kind: 'subject-swap', resolution: OUT_RES_LABEL, silent: false, segments: segs.length, segmentsDone: done,
-    vendorStatus: segs.map((s) => s.status).join(',') };
+  body.segmentsDone = done;
   if (failed) {
+    try { await db.patchTask(id, { state: 'failed' }); } catch { /* 标记失败不影响响应 */ }
     const realPerson = /real person/i.test(failed.error || '');
     return json(res, 200, { ...body, state: 'failed', code: failed.errorCode,
       error: realPerson ? `第 ${failed.index} 段被供应商判定原片含真人，已拒绝生成。` : `第 ${failed.index}/${segs.length} 段失败：${failed.error}` });
   }
   if (done < segs.length) {
     const running = segs.some((s) => STATE_MAP[s.status] === 'running') || done > 0;
+    try { await db.patchTask(id, { state: running ? 'running' : 'queued' }); } catch { /* 状态回写失败不阻断 */ }
     return json(res, 200, { ...body, state: running ? 'running' : 'queued' });
   }
-  // 全部段完成 → 拼接（只拼一次，拼接期间返回 running）
+  // 全部段完成 → 拼接（DB 抢锁，多实例只一个执行；未抢到的返回 running/merging）
   if (!local.finalFile || !fs.existsSync(local.finalFile)) {
-    if (!local.merging) {
-      local.merging = mergeTask(id).catch((err) => { local.mergeError = String(err.message || err); }).finally(() => { local.merging = null; });
+    const claimed = await db.claimMerge(id).catch(() => false);
+    if (claimed) {
+      mergeTask(id, local).catch((err) => {
+        const msg = String(err && err.message || err);
+        db.failMerge(id, msg).catch(() => {});
+      });
     }
-    if (local.mergeError) return json(res, 200, { ...body, state: 'failed', code: 'MERGE_FAILED', error: '分段已生成，拼接失败：' + local.mergeError });
     return json(res, 200, { ...body, state: 'running', merging: true });
   }
   return json(res, 200, { ...body, state: 'succeeded', videoUrl: `api/tasks/${cgtId}/video?token=${encodeURIComponent(token)}` });
 }
 
 // 后台推进：不依赖用户页面开着。段一完成就下载并拼接，用户回来直接看成片。
-// 只处理两小时内的任务，避免服务重启后把历史任务全部重查一遍。
+// 任务列表来自 DB（state IN queued/running/merging 且 2h 内），多实例各自推进、DB 抢锁防重复拼接。
 setInterval(() => {
-  const now = Date.now();
-  for (const [id, t] of tasks) {
-    if (!Array.isArray(t.segments) || t.finalFile) continue;
-    if (now - (t.createdAt || 0) > 2 * 3600 * 1000) continue;
-    if (t.segments.some((s) => s.status === 'FAILED')) continue;
-    (async () => {
+  (async () => {
+    let list;
+    try { list = await db.listActiveTasks(7200); } catch { /* 数据服务抖动，本轮跳过 */ return; }
+    for (const t of list) {
+      if (!Array.isArray(t.segments) || t.finalFile) continue;
+      if (t.segments.some((s) => s.status === 'FAILED')) continue;
       try {
         for (const seg of t.segments) await refreshSegment(seg);
-        saveTaskState(id);
+        await db.updateSegments(t.id, t.segments);
         const done = t.segments.every((s) => s.status === 'SUCCESS');
-        const out = path.join(TASK_DIR, id, 'final.mp4');
-        if (done && !t.merging && !fs.existsSync(out)) {
-          t.merging = mergeTask(id).catch((e) => { t.mergeError = String(e.message || e); }).finally(() => { t.merging = null; });
+        const out = path.join(TASK_DIR, t.id, 'final.mp4');
+        if (done && !fs.existsSync(out)) {
+          const claimed = await db.claimMerge(t.id).catch(() => false);
+          if (claimed) {
+            mergeTask(t.id, t).catch((err) => {
+              const msg = String(err && err.message || err);
+              db.failMerge(t.id, msg).catch(() => {});
+            });
+          }
         }
       } catch { /* 单次网络抖动忽略，下一轮继续 */ }
-    })();
-  }
+    }
+  })();
 }, 15000).unref();
 
 async function proxyVideo(req, res, cgtId, token) {
   const m = TASK_ID.exec(cgtId);
   if (!m) return json(res, 404, { error: '任务不存在。', code: 'TASK_NOT_FOUND' });
-  const local = tasks.get(m[1]);
+  let local;
+  try { local = await db.getTask(m[1]); }
+  catch { return json(res, 503, { error: '任务查询暂时不可用。', code: 'DB_UNAVAILABLE' }); }
   if (!local || local.token !== token || !local.finalFile || !fs.existsSync(local.finalFile)) return json(res, 409, { error: '视频尚未生成完成。', code: 'VIDEO_NOT_READY' });
   const stat = fs.statSync(local.finalFile);
   const headers = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'no-store' };
