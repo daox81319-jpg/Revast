@@ -7,7 +7,7 @@
 import crypto from 'node:crypto';
 import { rank } from './recommend.mjs';
 
-const BASE = () => process.env.CHAT_API_BASE || 'https://www.autodl.art/api/v1';
+const BASE = () => (process.env.CHAT_API_BASE || 'https://www.autodl.art/api/v1').replace(/\/+$/, '');
 const KEY = () => process.env.CHAT_API_KEY || '';
 const MODEL = () => process.env.RANK_MODEL || process.env.CHAT_MODEL || 'DeepSeek-V4.1-Flash';
 

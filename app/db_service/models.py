@@ -31,6 +31,9 @@ class Template(Base):
     duration: Mapped[int] = mapped_column(Integer, default=0)  # 秒
     cover: Mapped[str] = mapped_column(String(512), default="")
     video: Mapped[str] = mapped_column(String(512), default="")
+    # 全片视频在 37ae 素材库的 assetId（asset-xxx）；空=未登记。由 backfill/懒注册回填，
+    # sync_templates 按 JSON upsert 时不含该字段，不会被覆盖。
+    asset_id: Mapped[str] = mapped_column(String(128), default="")
     author: Mapped[str] = mapped_column(String(128), default="")
     platform: Mapped[str] = mapped_column(String(32), default="")
     source_url: Mapped[str] = mapped_column(String(512), default="")
@@ -66,6 +69,9 @@ class TemplateSegment(Base):
     duration_sec: Mapped[float] = mapped_column(DECIMAL(10, 3), default=0)
     local_url: Mapped[str] = mapped_column(String(512), default="")
     remote_url: Mapped[str] = mapped_column(String(512), default="")
+    # 该分段视频在 37ae 素材库的 assetId（seedance 引擎 reference_video 走 asset:// 引用）。
+    # 懒注册/回填时写入；sync_templates 重建段行时按 remote_url 从 video_assets 恢复。
+    asset_id: Mapped[str] = mapped_column(String(128), default="")
 
     template: Mapped["Template"] = relationship(back_populates="segments")
 
@@ -129,9 +135,16 @@ class GenTaskSegment(Base):
 
 
 class VideoAsset(Base):
-    """视频分段 → 供应商 asset:// 登记缓存。src_url 唯一，天然幂等。"""
+    """素材库登记缓存：一个视频或一张图片对应一个 assetId。src_url 唯一，天然幂等。
+
+    - asset_uri: asset://<assetId>，seedance 提交时直接引用
+    - asset_id:  原始 assetId（asset-xxx），冗余存一份便于直读与模板/段行回填
+    - asset_type: Image / Video
+    """
     __tablename__ = "video_assets"
 
     src_url: Mapped[str] = mapped_column(String(512), primary_key=True)
     asset_uri: Mapped[str] = mapped_column(String(128))
+    asset_id: Mapped[str] = mapped_column(String(128), default="")
+    asset_type: Mapped[str] = mapped_column(String(16), default="Video")
     created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)

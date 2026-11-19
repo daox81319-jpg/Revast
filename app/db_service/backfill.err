@@ -1,0 +1,59 @@
+Exception terminating connection <AdaptedConnection <asyncmy.connection.Connection object at 0x0000024AF820A660>>
+Traceback (most recent call last):
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\pool\base.py", line 373, in _close_connection
+    self._dialect.do_terminate(connection)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\dialects\mysql\asyncmy.py", line 221, in do_terminate
+    dbapi_connection.terminate()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\connectors\asyncio.py", line 402, in terminate
+    self.await_(asyncio.shield(self._terminate_graceful_close()))  # type: ignore[attr-defined] # noqa: E501
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\util\_concurrency_py3k.py", line 132, in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\util\_concurrency_py3k.py", line 196, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\dialects\mysql\asyncmy.py", line 123, in _terminate_graceful_close
+    await self._connection.ensure_closed()
+  File "asyncmy/connection.pyx", line 610, in ensure_closed
+  File "asyncmy/connection.pyx", line 1102, in asyncmy.connection.Connection._write_bytes
+    self._transport.write(data)
+  File "C:\Python314\Lib\asyncio\proactor_events.py", line 366, in write
+    self._loop_writing(data=bytes(data))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\asyncio\proactor_events.py", line 402, in _loop_writing
+    self._write_fut = self._loop._proactor.send(self._sock, data)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'send'
+Exception terminating connection <AdaptedConnection <asyncmy.connection.Connection object at 0x0000024AF826F750>>
+Traceback (most recent call last):
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\pool\base.py", line 373, in _close_connection
+    self._dialect.do_terminate(connection)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\dialects\mysql\asyncmy.py", line 221, in do_terminate
+    dbapi_connection.terminate()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\connectors\asyncio.py", line 402, in terminate
+    self.await_(asyncio.shield(self._terminate_graceful_close()))  # type: ignore[attr-defined] # noqa: E501
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\util\_concurrency_py3k.py", line 132, in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\util\_concurrency_py3k.py", line 196, in greenlet_spawn
+    value = await result
+            ^^^^^^^^^^^^
+  File "C:\Users\268YR\AppData\Roaming\Python\Python314\site-packages\sqlalchemy\dialects\mysql\asyncmy.py", line 123, in _terminate_graceful_close
+    await self._connection.ensure_closed()
+  File "asyncmy/connection.pyx", line 610, in ensure_closed
+    self._write_bytes(send_data)
+  File "asyncmy/connection.pyx", line 1102, in asyncmy.connection.Connection._write_bytes
+    self._transport.write(data)
+  File "C:\Python314\Lib\asyncio\proactor_events.py", line 366, in write
+    self._loop_writing(data=bytes(data))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\asyncio\proactor_events.py", line 402, in _loop_writing
+    self._write_fut = self._loop._proactor.send(self._sock, data)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'send'

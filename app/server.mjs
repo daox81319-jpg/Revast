@@ -22,12 +22,26 @@ try {
 } catch { /* 没有 .env 就用环境变量 */ }
 
 const PORT = Number(process.env.PORT || 8787);
-const API_BASE = process.env.VIDEO_API_BASE || 'https://api.37ae.com';
+// 容错：剥掉误配的尾部斜杠与 /api/v1 后缀（providerCall 自拼 /api/v1/... 前缀，重复会 404）
+const API_BASE = (process.env.VIDEO_API_BASE || 'https://api.37ae.com').replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
 const KEY = process.env.VIDEO_API_KEY || '';
 const MODEL = process.env.VIDEO_MODEL || 'doubao-seedance-2-5-260628';
 const MATERIAL_KEY = process.env.VIDEO_MATERIAL_KEY || 'SCK_Y';
 const ENGINE = process.env.VIDEO_ENGINE || 'seedance';
-const WAN_MODEL = process.env.WAN_MODEL || 'wan3.0-video-HW';
+const WAN_MODEL = process.env.WAN_MODEL || 'wan3.0-video';
+// 模型降级链：提交遇「未配置价格」时按序自动切换（运营端价格配置滞后不拦用户）。
+// 只在模型族内降级（见 downgradeModel）：seedance ↔ wan 跨族会改变传参格式，引用会对不上。
+const MODEL_FALLBACKS = (process.env.VIDEO_MODEL_FALLBACKS ||
+  'doubao-seedance-2-5-260628,doubao-seedance-2-0-mini-260615,doubao-seedance-2-0-fast-260128,doubao-seedance-2-0-260128')
+  .split(',').map(s => s.trim()).filter(Boolean);
+// 生效模型单一来源：引擎只决定初始模型取自哪个配置（wan3 → WAN_MODEL，其余 → VIDEO_MODEL），
+// 之后（含降级切换）统一读 ACTIVE_MODEL，payload 与对外展示都用它。
+let ACTIVE_MODEL = ENGINE === 'wan3' ? WAN_MODEL : MODEL;
+let MODEL_DOWNGRADE = null;    // 进行中的降级探测（并发段提交只触发一次）
+// 传参格式由模型族决定（与引擎名无关）：seedance 系列模型走素材库 asset:// 引用；
+// 其余模型（wan3.0-video 等）没有素材库概念，照片/视频一律直传公网 URL（不传 assetId）。
+const isSeedanceModel = (m) => /seedance/i.test(m || '');
+const USES_ASSET_REF = () => isSeedanceModel(ACTIVE_MODEL);
 const CHAT_BASE = process.env.CHAT_API_BASE || 'https://www.autodl.art/api/v1';
 const CHAT_KEY = process.env.CHAT_API_KEY || '';
 const CHAT_MODEL = process.env.CHAT_MODEL || 'DeepSeek-V4.1-Flash';
@@ -168,11 +182,16 @@ async function materialGroup() {
 }
 
 // 把 data URL 转成公网可读地址（供应商提交素材时需要 HTTP URL）
+// 主路：自家 TOS（稳定可控，key: recastpic/user/<uuid>）；TOS 异常时回退免费图床 uguu.se
 async function publicPhotoUrl(dataUrl) {
   const m = /^data:(image\/[a-zA-Z]+);base64,(.+)$/.exec(dataUrl);
   if (!m) throw Object.assign(new Error('BAD_PHOTO'), { code: 400, text: '图片格式不支持。' });
   const buf = Buffer.from(m[2], 'base64');
   const ext = m[1].split('/')[1] === 'jpeg' ? 'jpg' : m[1].split('/')[1];
+  try {
+    const r = await db.tosPhotoUrl(dataUrl);
+    if (r?.url) return r.url;
+  } catch { /* TOS 不可用，走 uguu 兜底 */ }
   const form = new FormData();
   form.append('files[]', new Blob([buf], { type: m[1] }), `recast.${ext}`);
   const res = await fetch('https://uguu.se/upload', { method: 'POST', body: form, signal: AbortSignal.timeout(60000) });
@@ -195,7 +214,8 @@ async function registerAsset(dataUrl) {
   return assetId;
 }
 
-// 模板分段登记为视频资产：同一分段只登记一次，结果持久化到 MySQL（video_assets 表，唯一键幂等）
+// 模板分段登记为视频资产：同一分段只登记一次，结果持久化到 MySQL
+// （video_assets 表唯一键幂等；template_segments.asset_id 由数据服务顺带回写）
 async function registerVideoAsset(seg) {
   if (process.env.VIDEO_ASSET === 'off') return null;
   const cached = await db.getVideoAsset(seg.src).catch(() => null);
@@ -209,7 +229,7 @@ async function registerVideoAsset(seg) {
   if (!assetId) { console.log('视频素材登记未成功，回退直传：', r.status, (r.text || '').slice(0, 200)); return null; }
   const assetUri = `asset://${assetId}`;
   // 并发下另一实例可能已登记，registerVideoAsset 会返回库内已有值（幂等）
-  return await db.registerVideoAsset(seg.src, assetUri).catch(() => assetUri);
+  return await db.registerVideoAsset(seg.src, assetUri, assetId).catch(() => assetUri);
 }
 
 
@@ -269,7 +289,7 @@ function wan3Payload(template, scope, photoRef, videoUrl, requestId, seg) {
   // 提示词里「图1 / 视频1」是万相全能参考的指代约定，所以把 seedance 的「图片1」换成「图1」。
   const prompt = editPrompt(template, scope, seg).replace(/图片1/g, '图1');
   return {
-    model: WAN_MODEL,
+    model: ACTIVE_MODEL,
     taskType: 2,
     requestId,
     params: {
@@ -293,7 +313,7 @@ function wan3Payload(template, scope, photoRef, videoUrl, requestId, seg) {
 
 function seedancePayload(template, scope, photoRef, videoUrl, requestId, seg) {
   return {
-    model: MODEL,
+    model: ACTIVE_MODEL,
     materialKey: MATERIAL_KEY,
     taskType: 2,
     requestId,
@@ -312,29 +332,75 @@ function seedancePayload(template, scope, photoRef, videoUrl, requestId, seg) {
 }
 
 async function submitSegment(template, scope, photoRef, seg, requestId) {
-  // 抖音原片都是真人出镜，供应商会对参考视频做真人检测（CONTENT_VIOLATION: may contain real person）。
-  // 和照片同理，先把分段登记为素材库资产，用 asset:// 引用；登记失败再退回直传 URL。
-  // wan3 没有素材库概念（payload 里不带 materialKey），参考视频必须直接给公网 URL
-  const videoRef = ENGINE === 'wan3'
-    ? seg.src
-    : (await registerVideoAsset(seg).catch(() => null)) || seg.src;
-  if (ENGINE === 'wan3' && !/^https?:\/\//.test(videoRef)) {
-    throw Object.assign(new Error('WAN3_NEEDS_PUBLIC_VIDEO'), { code: 502, text: '模板分段缺少公网地址，wan3 无法拉取参考视频。' });
+  // 传参格式按模型族判定（与引擎名无关）：
+  // - seedance 系列模型：抖音原片都是真人出镜，供应商会对参考视频做真人检测（CONTENT_VIOLATION:
+  //   may contain real person），先把分段登记为素材库资产用 asset:// 引用，登记失败退回直传 URL；
+  // - 其余模型（wan3.0-video 等）：没有素材库概念，参考视频必须直接给公网 URL。
+  const videoRef = USES_ASSET_REF()
+    ? (await registerVideoAsset(seg).catch(() => null)) || seg.src
+    : seg.src;
+  if (!USES_ASSET_REF() && !/^https?:\/\//.test(videoRef)) {
+    throw Object.assign(new Error('NEEDS_PUBLIC_VIDEO'), { code: 502, text: `模板分段缺少公网地址，${ACTIVE_MODEL} 无法拉取参考视频。` });
   }
-  const payload = ENGINE === 'wan3'
-    ? wan3Payload(template, scope, photoRef, videoRef, requestId, seg)
-    : seedancePayload(template, scope, photoRef, videoRef, requestId, seg);
-  const upstream = await providerCall('/api/v1/tasks/submit', { method: 'POST', body: JSON.stringify(payload) });
-  const rawId = /"taskId"\s*:\s*(\d+)/.exec(upstream.text || '')?.[1]; // 18 位数字，JSON.parse 会丢精度
+  // 单段提交：按当前生效模型构造 payload 并提交，返回 { upstream, rawId }
+  const submitOnce = async () => {
+    const payload = USES_ASSET_REF()
+      ? seedancePayload(template, scope, photoRef, videoRef, requestId, seg)
+      : wan3Payload(template, scope, photoRef, videoRef, requestId, seg);
+    const upstream = await providerCall('/api/v1/tasks/submit', { method: 'POST', body: JSON.stringify(payload) });
+    const rawId = /"taskId"\s*:\s*(\d+)/.exec(upstream.text || '')?.[1]; // 18 位数字，JSON.parse 会丢精度
+    return { upstream, rawId };
+  };
+  let { upstream, rawId } = await submitOnce();
+  // 模型未配置价格：单飞降级探测（第一个触发者用自己的段逐个候选重试，其余等待后重放）
+  if (!rawId && /未配置价格|价格方案|price.*(plan|config)/i.test(String(upstream.body?.message))) {
+    const failedModel = ACTIVE_MODEL;
+    const picked = await downgradeModel(async (model) => {
+      ACTIVE_MODEL = model;
+      console.log(`[model] ${failedModel} 未配置价格，降级尝试 ${model}`);
+      const r = await submitOnce();
+      return Boolean(r.rawId);
+    });
+    if (picked) ({ upstream, rawId } = await submitOnce());
+  }
   if (upstream.status !== 200 || !rawId) {
     if (upstream.status === 429 || /balance exhausted/i.test(String(upstream.body?.message))) throw vendorError(upstream, '');
     if (upstream.status === 403 && /is not allowed for this token/i.test(String(upstream.body?.message))) {
-      throw Object.assign(new Error('MODEL_NOT_ALLOWED'), { code: 503, text: `当前密钥未开通 ${ENGINE === 'wan3' ? WAN_MODEL : MODEL}，需要找 37ae 加白名单。`, detail: upstream.body });
+      throw Object.assign(new Error('MODEL_NOT_ALLOWED'), { code: 503, text: `当前密钥未开通 ${ACTIVE_MODEL}，需要找 37ae 加白名单。`, detail: upstream.body });
+    }
+    if (/未配置价格|价格方案/i.test(String(upstream.body?.message))) {
+      throw Object.assign(new Error('MODEL_NO_PRICE'), { code: 503, text: `模型 ${ACTIVE_MODEL} 未配置价格方案（备选也已尝试），请检查 VIDEO_MODEL / WAN_MODEL 配置或联系运营端。`, detail: upstream.body });
     }
     const message = upstream.body?.message || upstream.body?.error || '生成服务暂不可用。';
     throw Object.assign(new Error(message), { code: 502, text: `提交失败：${message}`, detail: upstream.body });
   }
   return rawId;
+}
+
+
+// 模型降级（单飞）：并发多段同时撞价格错误时，只有第一个真正逐个候选重试；
+// 其余段等待结果，拿到可用模型后自行重放。全部候选失败返回 null。
+async function downgradeModel(trySubmit) {
+  if (!MODEL_DOWNGRADE) {
+    MODEL_DOWNGRADE = (async () => {
+      const original = ACTIVE_MODEL;
+      // 只在模型族内降级：跨族（seedance ↔ wan）会改变传参格式（asset:// ↔ 公网 URL），
+      // 已按原格式准备的照片/视频引用会对不上，宁可失败也不跨族切。
+      const seedanceFamily = isSeedanceModel(original);
+      const candidates = MODEL_FALLBACKS.filter((c) => c !== original && isSeedanceModel(c) === seedanceFamily);
+      for (const cand of candidates) {
+        try {
+          if (await trySubmit(cand)) {
+            console.log(`[model] 生效模型切换：${original} -> ${ACTIVE_MODEL}`);
+            return ACTIVE_MODEL;
+          }
+        } catch { /* 候选提交异常（网络等），试下一个 */ }
+      }
+      ACTIVE_MODEL = original; // 全部失败，回滚
+      return null;
+    })().finally(() => { MODEL_DOWNGRADE = null; });
+  }
+  return MODEL_DOWNGRADE;
 }
 
 
@@ -386,12 +452,12 @@ async function createTask(req, res) {
   const segs = segmentSources(template);
   let assetId, photoRef;
   try {
-    if (ENGINE === 'wan3') {
-      // wan3 的 media.url 只认 http(s)，不认素材库 asset://，照片直接过图床
-      photoRef = await publicPhotoUrl(input.photoDataUrl);
-    } else {
+    if (USES_ASSET_REF()) {
       assetId = await registerAsset(input.photoDataUrl);
       photoRef = `asset://${assetId}`;
+    } else {
+      // 非 seedance 模型（wan3.0-video 等）的 media.url 只认 http(s)，不认素材库 asset://，照片直接转公网 URL
+      photoRef = await publicPhotoUrl(input.photoDataUrl);
     }
   } catch (err) {
     return json(res, err.code || 502, { error: err.text || '照片登记失败。', code: err.code === 503 ? 'QUOTA_EXHAUSTED' : 'ASSET_FAILED' });
@@ -414,7 +480,7 @@ async function createTask(req, res) {
   try {
     await db.createTask({
       id, token, templateId: template.id, engine: ENGINE, scope, resolution: OUT_RES_LABEL,
-      assetId: assetId || '', photoUrl: ENGINE === 'wan3' ? photoRef : '', segments,
+      assetId: assetId || '', photoUrl: USES_ASSET_REF() ? '' : photoRef, segments,
     });
   } catch (e) {
     console.error('[db] 建任务失败：', e.message);
@@ -491,8 +557,17 @@ async function mergeTask(id, t) {
   if (audioSrc && fs.existsSync(audioSrc)) args.push('-map', `${parts.length}:a?`, '-c:a', 'aac', '-b:a', '128k', '-shortest');
   args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out);
   await run(FFMPEG, args, { maxBuffer: 1 << 24 });
-  await db.finishMerge(id, out);
-  t.finalFile = out;
+  // 成片持久化到 TOS：final_file 存公网 URL，跨实例可见、容器重建不丢；
+  // TOS 异常时退回本地路径（单实例内自洽），不阻断任务完成。
+  let finalRef = out;
+  try {
+    const key = `${process.env.TOS_VIDEO_KEY || 'recastvideo'}/gen/${id}.mp4`;
+    finalRef = await db.tosUpload(fs.readFileSync(out), key);
+  } catch (e) {
+    console.error('[merge] TOS 上传失败，退回本地路径：', e.message);
+  }
+  await db.finishMerge(id, finalRef);
+  t.finalFile = finalRef;
   t.mergedAt = Date.now();
 }
 
@@ -532,7 +607,9 @@ async function queryTask(res, cgtId, token) {
     return json(res, 200, { ...body, state: running ? 'running' : 'queued' });
   }
   // 全部段完成 → 拼接（DB 抢锁，多实例只一个执行；未抢到的返回 running/merging）
-  if (!local.finalFile || !fs.existsSync(local.finalFile)) {
+  // final_file 为 http(s)（TOS 持久化）时任何实例都可直接判完成；本地路径仅在文件所在实例可见
+  const finalReady = Boolean(local.finalFile) && (/^https?:/.test(local.finalFile) || fs.existsSync(local.finalFile));
+  if (!finalReady) {
     const claimed = await db.claimMerge(id).catch(() => false);
     if (claimed) {
       mergeTask(id, local).catch((err) => {
@@ -579,7 +656,18 @@ async function proxyVideo(req, res, cgtId, token) {
   let local;
   try { local = await db.getTask(m[1]); }
   catch { return json(res, 503, { error: '任务查询暂时不可用。', code: 'DB_UNAVAILABLE' }); }
-  if (!local || local.token !== token || !local.finalFile || !fs.existsSync(local.finalFile)) return json(res, 409, { error: '视频尚未生成完成。', code: 'VIDEO_NOT_READY' });
+  if (!local || local.token !== token || !local.finalFile) return json(res, 409, { error: '视频尚未生成完成。', code: 'VIDEO_NOT_READY' });
+  // 成片在 TOS（http URL）：302 到公网地址，任何实例都能发；download 参数映射为 TOS 的响应头覆盖
+  if (/^https?:/.test(local.finalFile)) {
+    let u = local.finalFile;
+    if (new URL(req.url, 'http://x').searchParams.get('download')) {
+      u += (u.includes('?') ? '&' : '?') + 'response-content-disposition=' +
+        encodeURIComponent('attachment; filename="RECAST.mp4"');
+    }
+    res.writeHead(302, { location: u, 'cache-control': 'no-store' });
+    return res.end();
+  }
+  if (!fs.existsSync(local.finalFile)) return json(res, 409, { error: '视频尚未生成完成。', code: 'VIDEO_NOT_READY' });
   const stat = fs.statSync(local.finalFile);
   const headers = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'no-store' };
   if (new URL(req.url, 'http://x').searchParams.get('download')) headers['content-disposition'] = 'attachment; filename="RECAST.mp4"';
@@ -678,7 +766,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/api/config') {
       return json(res, 200, {
-        configured: Boolean(KEY), engine: ENGINE, model: ENGINE === 'wan3' ? WAN_MODEL : MODEL, resolution: OUT_RES_LABEL, maxPhotoBytes: PHOTO_LIMIT,
+        configured: Boolean(KEY), engine: ENGINE, model: ACTIVE_MODEL, resolution: OUT_RES_LABEL, maxPhotoBytes: PHOTO_LIMIT,
         kind: 'subject-swap', supportsRealPerson: true, signInRequired: false, segmentMax: 15, longVideo: true,
       });
     }
@@ -716,5 +804,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`RECAST listening on http://127.0.0.1:${PORT}  public=${PUBLIC_BASE}  engine=${ENGINE}  model=${ENGINE === 'wan3' ? WAN_MODEL : MODEL}  key=${KEY ? 'set' : 'MISSING'}`);
+  console.log(`RECAST listening on http://127.0.0.1:${PORT}  public=${PUBLIC_BASE}  engine=${ENGINE}  model=${ACTIVE_MODEL}  key=${KEY ? 'set' : 'MISSING'}`);
 });

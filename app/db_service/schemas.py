@@ -54,6 +54,8 @@ class MergeFail(BaseModel):
 class VideoAssetIn(BaseModel):
     srcUrl: str
     assetUri: str
+    assetId: str = ""   # 原始 asset-xxx；缺省时从 assetUri 剥前缀
+    assetType: str = "Video"
 
 
 class TaskOut(BaseModel):
@@ -80,3 +82,4 @@ class TaskOut(BaseModel):
 class VideoAssetOut(BaseModel):
     srcUrl: str
     assetUri: str
+    assetId: str = ""

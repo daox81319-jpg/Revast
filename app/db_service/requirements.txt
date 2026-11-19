@@ -3,3 +3,4 @@ uvicorn[standard]>=0.32
 SQLAlchemy[asyncio]>=2.0.36
 asyncmy>=0.2.9
 pydantic-settings>=2.6
+tos>=1.3

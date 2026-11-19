@@ -13,7 +13,7 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,11 +32,32 @@ async def lifespan(app: FastAPI):
     from models import Base
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    # create_all 只建新表、不给已有表加列：assetId 字段在这里幂等补齐
+    await _ensure_columns()
     # 启动时把模板 JSON 同步进库（文件仍是离线采集的落地物，库做查询/关联）
     n = await sync_templates_from_file()
     print(f"[db-service] 就绪：表已建，模板同步 {n}")
     yield
     await engine.dispose()
+
+
+async def _ensure_columns() -> None:
+    """对已有生产表幂等补列（列存在则跳过）：templates/template_segments/video_assets 的 assetId 字段。"""
+    ddl = [
+        ("templates", "asset_id", "ALTER TABLE templates ADD COLUMN asset_id VARCHAR(128) NOT NULL DEFAULT ''"),
+        ("template_segments", "asset_id", "ALTER TABLE template_segments ADD COLUMN asset_id VARCHAR(128) NOT NULL DEFAULT ''"),
+        ("video_assets", "asset_id", "ALTER TABLE video_assets ADD COLUMN asset_id VARCHAR(128) NOT NULL DEFAULT ''"),
+        ("video_assets", "asset_type", "ALTER TABLE video_assets ADD COLUMN asset_type VARCHAR(16) NOT NULL DEFAULT 'Video'"),
+    ]
+    async with engine.begin() as conn:
+        for table, column, stmt in ddl:
+            res = await conn.execute(text(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS "
+                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t AND COLUMN_NAME = :c"
+            ), {"t": table, "c": column})
+            if not res.scalar():
+                await conn.execute(text(stmt))
+                print(f"[db-service] 迁移：{table}.{column} 已添加")
 
 
 async def sync_templates_from_file() -> int | None:
@@ -143,8 +164,8 @@ async def fail_merge(task_id: str, data: MergeFail, session: AsyncSession = Depe
 
 @app.post("/internal/video-assets", response_model=VideoAssetOut, dependencies=[Depends(guard)])
 async def upsert_video_asset(data: VideoAssetIn, session: AsyncSession = Depends(get_session)):
-    asset_uri = await crud.get_or_create_video_asset(session, data.srcUrl, data.assetUri)
-    return VideoAssetOut(srcUrl=data.srcUrl, assetUri=asset_uri)
+    out = await crud.get_or_create_video_asset(session, data.srcUrl, data.assetUri, data.assetId, data.assetType)
+    return VideoAssetOut(srcUrl=data.srcUrl, assetUri=out["assetUri"], assetId=out["assetId"])
 
 
 @app.get("/internal/video-assets", dependencies=[Depends(guard)])
@@ -155,10 +176,94 @@ async def get_video_asset(src_url: str = Query(alias="srcUrl"), session: AsyncSe
     hit = res.scalar_one_or_none()
     if not hit:
         raise HTTPException(status_code=404, detail="not found")
-    return VideoAssetOut(srcUrl=hit.src_url, assetUri=hit.asset_uri)
+    return VideoAssetOut(srcUrl=hit.src_url, assetUri=hit.asset_uri, assetId=hit.asset_id)
 
 
 @app.post("/internal/templates/sync", dependencies=[Depends(guard)])
 async def sync_templates():
     n = await sync_templates_from_file()
     return {"synced": n}
+
+
+# ---- 用户照片 → 自家 TOS 公网 URL（供应商素材登记要求 HTTP URL）----
+# 取代对免费图床 uguu.se 的强依赖：uguu 挂掉时照片登记链路整体不可用（线上 ASSET_FAILED 根因之一）。
+# 配置：容器内来自 ENV（Dockerfile 烘焙），本地从 ../.env（config.Settings）。
+import base64 as _base64
+import io as _io
+import re as _re
+import uuid as _uuid
+
+from pydantic import BaseModel as _BaseModel
+
+TOS_AK = settings.tos_access_key
+TOS_SK = settings.tos_secret_key
+TOS_ENDPOINT = settings.tos_endpoint
+TOS_REGION = settings.tos_region
+TOS_BUCKET = settings.tos_bucket_name
+TOS_BASE = settings.tos_base_url.rstrip("/")
+TOS_PIC_KEY = settings.tos_pic_key
+
+_tos_client = None
+
+
+def _tos():
+    global _tos_client
+    if _tos_client is None:
+        import tos
+        _tos_client = tos.TosClientV2(TOS_AK, TOS_SK, TOS_ENDPOINT, TOS_REGION)
+    return _tos_client
+
+
+class _PhotoUrlIn(_BaseModel):
+    dataUrl: str
+
+
+class _PhotoUrlOut(_BaseModel):
+    url: str
+
+
+@app.post("/internal/photo-url", response_model=_PhotoUrlOut, dependencies=[Depends(guard)])
+def photo_url(data: _PhotoUrlIn):
+    """用户照片 dataURL → TOS recastpic/user/<uuid>.<ext> 公网 URL。Node 拿 URL 去做素材登记。"""
+    m = _re.match(r"^data:(image/[a-zA-Z]+);base64,(.+)$", data.dataUrl)
+    if not m:
+        raise HTTPException(400, "invalid data url")
+    ctype, b64 = m.group(1), m.group(2)
+    ext = "jpg" if ctype == "image/jpeg" else ctype.split("/")[1]
+    if not (TOS_AK and TOS_SK and TOS_BUCKET and TOS_BASE):
+        raise HTTPException(503, "tos not configured")
+    key = f"{TOS_PIC_KEY}/user/{_uuid.uuid4().hex}.{ext}"
+    try:
+        _tos().put_object(TOS_BUCKET, key, content=_io.BytesIO(_base64.b64decode(b64)), content_type=ctype)
+    except Exception as e:
+        raise HTTPException(502, f"tos upload failed: {e}")
+    return _PhotoUrlOut(url=f"{TOS_BASE}/{key}")
+
+
+class _TosUploadOut(_BaseModel):
+    url: str
+
+
+@app.post("/internal/tos-upload", response_model=_TosUploadOut, dependencies=[Depends(guard)])
+async def tos_upload(request: Request, key: str, content_type: str = "video/mp4"):
+    """二进制 body → TOS（key 为完整对象键）。成片持久化用：跨实例可见、容器重建不丢。
+
+    put_object 是同步 SDK 调用，放线程池执行避免阻塞事件循环。
+    """
+    if not key or "/" not in key or ".." in key or key.startswith("/"):
+        raise HTTPException(400, "invalid key")
+    if not (TOS_AK and TOS_SK and TOS_BUCKET and TOS_BASE):
+        raise HTTPException(503, "tos not configured")
+    data = await request.body()
+    if not data:
+        raise HTTPException(400, "empty body")
+    from starlette.concurrency import run_in_threadpool
+
+    def _put():
+        _tos().put_object(TOS_BUCKET, key, content=_io.BytesIO(data), content_type=content_type)
+
+    try:
+        await run_in_threadpool(_put)
+    except Exception as e:
+        raise HTTPException(502, f"tos upload failed: {e}")
+    return _TosUploadOut(url=f"{TOS_BASE}/{key}")

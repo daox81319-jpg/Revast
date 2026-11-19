@@ -1,5 +1,5 @@
 // 视觉模型调用：照片分诊、模板打标共用。走 OpenAI 兼容的对话网关，输出强制 JSON。
-const BASE = () => process.env.CHAT_API_BASE || 'https://www.autodl.art/api/v1';
+const BASE = () => (process.env.CHAT_API_BASE || 'https://www.autodl.art/api/v1').replace(/\/+$/, '');
 const KEY = () => process.env.CHAT_API_KEY || '';
 const MODEL = () => process.env.VISION_MODEL || 'qwen3-vl-plus';
 

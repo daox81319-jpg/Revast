@@ -1,0 +1,24 @@
+[21:39:48] targets: segments=227 templates=212 registry_hits=100
+[21:39:48] group ready: group-20261118213949-b6cdn
+[21:39:48] from registry: segments=0 templates=0; api todo: seg=227 tpl=212
+[21:40:48] progress: 50/439 registered, failures=0
+[21:41:48] progress: 100/439 registered, failures=0
+[21:42:49] progress: 150/439 registered, failures=0
+[21:43:49] progress: 200/439 registered, failures=1
+[21:44:54] progress: 250/439 registered, failures=5
+[21:45:54] progress: 300/439 registered, failures=5
+[21:46:54] progress: 350/439 registered, failures=5
+[21:47:56] progress: 400/439 registered, failures=7
+[21:47:57] progress: 400/439 registered, failures=8
+[21:48:35] FAILURES (9):
+[21:48:35]   [seg] dy-7706159792963882235#1 https://tostest.aiaj.cc/recastvideo/dy/seg/7706159792963882235-1.mp4 -> {'_status': 0, '_body': '<urlopen error [WinError 10054] 远程主机强迫关闭了一个现有的连接。>'}
+[21:48:35]   [tpl] dy-7397407155059576076#None https://tostest.aiaj.cc/recastvideo/dy/7397407155059576076.mp4 -> {'_status': 400, '_body': '{"code":400,"message":"Duration must be between 1.8s and 30.2s.","data":null}'}
+[21:48:35]   [tpl] dy-7530213718261845257#None https://tostest.aiaj.cc/recastvideo/dy/7530213718261845257.mp4 -> {'_status': 400, '_body': '{"code":400,"message":"Duration must be between 1.8s and 30.2s.","data":null}'}
+[21:48:35]   [tpl] dy-7530939089639738687#None https://tostest.aiaj.cc/recastvideo/dy/7530939089639738687.mp4 -> {'_status': 400, '_body': '{"code":400,"message":"Duration must be between 1.8s and 30.2s.","data":null}'}
+[21:48:35]   [tpl] dy-7552444931446132022#None https://tostest.aiaj.cc/recastvideo/dy/7552444931446132022.mp4 -> {'_status': 400, '_body': '{"code":400,"message":"Duration must be between 1.8s and 30.2s.","data":null}'}
+[21:48:35]   [tpl] dy-7705251244327823801#None https://tostest.aiaj.cc/recastvideo/dy/7705251244327823801.mp4 -> {'_status': 400, '_body': '{"code":400,"message":"Duration must be between 1.8s and 30.2s.","data":null}'}
+[21:48:35]   [tpl] dy-7706159792963882235#None https://tostest.aiaj.cc/recastvideo/dy/7706159792963882235.mp4 -> {'_status': 400, '_body': '{"code":400,"message":"Duration must be between 1.8s and 30.2s.","data":null}'}
+[21:48:35]   [tpl] dy-7706480529025827435#None https://tostest.aiaj.cc/recastvideo/dy/7706480529025827435.mp4 -> {'_status': 400, '_body': '{"code":400,"message":"Duration must be between 1.8s and 30.2s.","data":null}'}
+[21:48:35]   [tpl] dy-7707110139581470629#None https://tostest.aiaj.cc/recastvideo/dy/7707110139581470629.mp4 -> {'_status': 400, '_body': '{"code":400,"message":"Duration must be between 1.8s and 30.2s.","data":null}'}
+[21:48:50] verify: {'seg_ok': 326, 'seg_miss': 1, 'tpl_ok': 204, 'tpl_miss': 8, 'registry_rows': 518, 'registry_with_id': 518}
+[21:48:50] done in 543s; failures=9 (rerun to retry)

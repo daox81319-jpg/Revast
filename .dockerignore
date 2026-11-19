@@ -20,8 +20,25 @@ app/db_service/verify_clean.py
 app/db_service/cleanup_test.py
 app/db_service/start_svc.py
 app/db_service/stop_svc.py
+app/db_service/inspect_paths.py
+app/db_service/upload_assets_tos.py
+app/db_service/make_templates.py
+app/db_service/analyze_dy.py
+app/db_service/analyze_dy2.py
+app/db_service/migrate_dy_tos.py
+app/db_service/update_dy_paths.py
+app/db_service/backfill_assets.py
+app/db_service/backfill_assets.log
+app/db_service/backfill.out
+app/db_service/backfill.err
+app/db_service/migrate_progress.log
+app/db_service/tos-urls.json
+app/db_service/dy-tos-urls.json
 **/__pycache__/
 **/*.pyc
+
+# --- 模板原片源目录与分段缓存（约 1.8GB，绝不进构建上下文）---
+模板原片-200条/
 
 # --- 版本控制 ---
 .git/

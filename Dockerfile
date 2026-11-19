@@ -1,13 +1,13 @@
 # ===== RECAST 镜像：Node 业务层 + Python 数据服务（单镜像双进程）=====
 # tini 做 PID 1（信号转发 + 僵尸回收），start.sh 调度 Node 与 uvicorn
 #
-# 构建：docker build --no-cache --build-arg REVAST_ENV=prod -t aiajpro-cn-beijing.cr.volces.com/aiajpro/opsapi:prod_1.0.10_amd64 .
-# 运行：docker run -d -p 9833:9833 \
+# 构建：docker build --no-cache --build-arg RECAST_ENV=prod -t aiajpro-cn-beijing.cr.volces.com/aiajpro/reaweb:prod_1.0.8_amd64 .
+# 运行：docker run -d -p 8013:8013 \
 #        -e VIDEO_API_KEY=xxx -e CHAT_API_KEY=xxx \
 #        -e PUBLIC_BASE=https://reaweb.37ae.com \
 #        -v recast-data:/app/data \
-#        aiajpro-cn-beijing.cr.volces.com/aiajpro/opsapi:prod_1.0.10_amd64
-# 注意：Node 监听端口必须与平台声明的容器端口一致（reaweb:9833/TCP → PORT=9833），否则网关 502
+#        aiajpro-cn-beijing.cr.volces.com/aiajpro/reaweb:prod_1.0.8_amd64
+# 注意：Node 监听端口必须与平台声明的容器端口一致（reaweb:8013/TCP → PORT=8013），否则网关 502
 
 FROM node:22-bookworm-slim
 
@@ -43,12 +43,12 @@ COPY fonts/ /opt/recast/fonts/
 RUN sed -i 's/\r$//' /app/start.sh && chmod +x /app/start.sh
 
 # 运行时默认配置（非敏感项；密钥经 docker run -e 注入）
-#   PORT=9833        Node 监听端口（须与平台 Service/容器端口声明一致，如 reaweb:9833/TCP）
+#   PORT=8013        Node 监听端口（须与平台 Service/容器端口声明一致，如 reaweb:8013/TCP）
 #   FFMPEG_BIN/FFPROBE_BIN/GIFSICLE_BIN  指向 apt 安装路径（gifserver.mjs 默认 /opt/ffmpeg 不存在）
 #   DB_API           Node 调用数据服务的内部地址（同容器 127.0.0.1）
 #   SERVICE_PORT     数据服务端口
 ENV NODE_ENV=production \
-    PORT=9833 \
+    PORT=8013 \
     FFMPEG=ffmpeg \
     FFMPEG_BIN=/usr/bin/ffmpeg \
     FFPROBE_BIN=/usr/bin/ffprobe \
@@ -58,14 +58,39 @@ ENV NODE_ENV=production \
     SERVICE_PORT=8790 \
     TEMPLATES_FILE=../public/demo-templates.json
 
-# 构建参数：环境标识（prod/staging），代码可读 process.env.REVAST_ENV 做差异化
-ARG REVAST_ENV=prod
-ENV REVAST_ENV=${REVAST_ENV}
+# 生产业务配置（app/.env 同步；平台托管部署无 -e 注入手段，烤入镜像开箱即用。
+# .dockerignore 已排除 .env 文件本身，此处显式声明各键。轮换密钥时改这里重建。）
+#   视频：37ae 网关，seedance 引擎；对话：OpenAI 兼容 /api/v1；存储：火山 TOS（预留）
+ENV VIDEO_API_KEY=sk-c732ada2c2aee178e4958e94003a3a93d8793bf1f2c77f07 \
+    VIDEO_API_BASE=https://api.37ae.com \
+    VIDEO_MODEL=doubao-seedance-2-5-260628 \
+    VIDEO_MODEL_FALLBACKS=doubao-seedance-2-5-260628,doubao-seedance-2-0-mini-260615,doubao-seedance-2-0-fast-260128,doubao-seedance-2-0-260128 \
+    VIDEO_MATERIAL_KEY=SCK_Y \
+    VIDEO_ENGINE=wan3 \
+    WAN_MODEL=wan3.0-video \
+    WAN_RESOLUTION=480P \
+    CHAT_API_KEY=sk-c732ada2c2aee178e4958e94003a3a93d8793bf1f2c77f07 \
+    CHAT_API_BASE=https://api.37ae.com/api/v1 \
+    CHAT_MODEL=deepseek-v4-1-flash \
+    PUBLIC_BASE=https://reaweb.37ae.com \
+    TOS_BUCKET_NAME=aiajplatform-test-tos \
+    TOS_ACCESS_KEY=AKLTMjAyMDJkODc1YjM1NDcyZmFkNTVjODY1MDgyZjgwZWI \
+    TOS_SECRET_KEY=WlRSbE9EZGtOVEF4WmpFeU5HTTNZMkk0TnpSbVlqazRPVFZqT1RrMU9XTQ== \
+    TOS_ENDPOINT=tos-cn-beijing.volces.com \
+    TOS_REGION=cn-beijing \
+    TOS_BASE_URL=https://tostest.aiaj.cc/ \
+    TOS_PROCESS_RESIZE=?x-tos-process=image/resize,w_600 \
+    TOS_PIC_KEY=recastpic \
+    TOS_VIDEO_KEY=recastvideo
+
+# 构建参数：环境标识（prod/staging），代码可读 process.env.RECAST_ENV 做差异化
+ARG RECAST_ENV=prod
+ENV RECAST_ENV=${RECAST_ENV}
 
 # 任务成片 / 分段下载落盘（运行态，挂卷持久化）
 VOLUME ["/app/data"]
 
-EXPOSE 9833
+EXPOSE 8013
 
 # tini 做 PID 1，start.sh 调度双进程
 ENTRYPOINT ["/usr/bin/tini", "--"]

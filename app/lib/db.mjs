@@ -14,9 +14,9 @@ class DbError extends Error {
   constructor(status, code, text) { super(`db ${status}: ${text}`); this.status = status; this.code = code; this.text = text; }
 }
 
-async function call(method, path, body) {
+async function call(method, path, body, timeout = TIMEOUT) {
   const ac = new AbortController();
-  const to = setTimeout(() => ac.abort(), TIMEOUT);
+  const to = setTimeout(() => ac.abort(), timeout);
   try {
     const res = await fetch(`${BASE}${path}`, {
       method,
@@ -31,6 +31,28 @@ async function call(method, path, body) {
       throw new DbError(res.status, code, msg);
     }
     return text ? JSON.parse(text) : null;
+  } finally {
+    clearTimeout(to);
+  }
+}
+
+// 二进制上传（成片/大文件走这里，不 JSON 化）
+async function uploadRaw(path, buf, contentType, timeout = 300000) {
+  const ac = new AbortController();
+  const to = setTimeout(() => ac.abort(), timeout);
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': contentType, ...(TOKEN ? { 'x-internal-token': TOKEN } : {}) },
+      body: buf,
+      signal: ac.signal,
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      let msg = text; try { msg = JSON.parse(text).detail || text; } catch { /* 非JSON错误体 */ }
+      throw new DbError(res.status, 'DB_ERROR', msg);
+    }
+    return JSON.parse(text);
   } finally {
     clearTimeout(to);
   }
@@ -103,11 +125,19 @@ export const db = {
     try { return (await call('GET', `/internal/video-assets?srcUrl=${encodeURIComponent(srcUrl)}`)).assetUri; }
     catch (e) { if (e.status === 404) return null; throw e; }
   },
-  // 已登记返回库内值；否则写入给定 assetUri（并发下唯一键挡住重复，后到者读先到者）
-  registerVideoAsset: async (srcUrl, assetUri) =>
-    (await call('POST', '/internal/video-assets', { srcUrl, assetUri })).assetUri,
+  // 已登记返回库内值；否则写入给定 assetUri + 原始 assetId（并发下唯一键挡住重复，后到者读先到者）
+  registerVideoAsset: async (srcUrl, assetUri, assetId = '') =>
+    (await call('POST', '/internal/video-assets', { srcUrl, assetUri, assetId, assetType: 'Video' })).assetUri,
 
   syncTemplates: async () => (await call('POST', '/internal/templates/sync')).synced,
+
+  // 用户照片 → 自家 TOS 公网 URL（素材登记用）；大图上传放宽到 120s
+  tosPhotoUrl: async (dataUrl) =>
+    call('POST', '/internal/photo-url', { dataUrl }, 120000),
+
+  // 成片等二进制 → TOS 公网 URL（key 为完整对象键，如 recastvideo/gen/<id>.mp4）
+  tosUpload: async (buf, key, contentType = 'video/mp4') =>
+    (await uploadRaw(`/internal/tos-upload?key=${encodeURIComponent(key)}`, buf, contentType)).url,
 };
 
 export { DbError };

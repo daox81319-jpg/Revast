@@ -158,24 +158,44 @@ async def list_active_tasks(session, max_age_sec: int = 7200, limit: int = 200) 
     return [_task_dict(t) for t in res.scalars().unique().all()]
 
 
-async def get_or_create_video_asset(session, src_url: str, asset_uri: str) -> str:
-    """幂等登记：已存在返回库内值（并发下后写覆盖被唯一键挡住），否则插入。"""
+async def get_or_create_video_asset(session, src_url: str, asset_uri: str,
+                                    asset_id: str = "", asset_type: str = "Video") -> dict:
+    """幂等登记：已存在返回库内值（并发下后写覆盖被唯一键挡住），否则插入。
+
+    登记成功后顺带把原始 assetId 回写到 template_segments（按 remote_url 匹配的分段行），
+    Node 侧无需额外调用即可让段行带上素材 ID。
+    """
     res = await session.execute(select(VideoAsset).where(VideoAsset.src_url == src_url))
     hit = res.scalar_one_or_none()
     if hit:
-        return hit.asset_uri
+        return {"assetUri": hit.asset_uri, "assetId": hit.asset_id}
+    if not asset_id:  # 从 asset://asset-xxx 里提取原始 ID 冗余存储
+        asset_id = asset_uri.removeprefix("asset://")
     try:
-        session.add(VideoAsset(src_url=src_url, asset_uri=asset_uri, created_at=now_ms()))
+        session.add(VideoAsset(src_url=src_url, asset_uri=asset_uri,
+                               asset_id=asset_id, asset_type=asset_type, created_at=now_ms()))
         await session.flush()
-        return asset_uri
     except IntegrityError:
         # 并发插入撞唯一键：本端点事务内只有这一条插入，整体回滚后读对方写入的值
         await session.rollback()
         res = await session.execute(select(VideoAsset).where(VideoAsset.src_url == src_url))
         hit = res.scalar_one_or_none()
         if hit:
-            return hit.asset_uri
+            return {"assetUri": hit.asset_uri, "assetId": hit.asset_id}
         raise
+    if asset_id:
+        await session.execute(
+            update(TemplateSegment).where(TemplateSegment.remote_url == src_url).values(asset_id=asset_id)
+        )
+    return {"assetUri": asset_uri, "assetId": asset_id}
+
+
+async def set_template_asset(session, template_id: str, asset_id: str) -> bool:
+    """回填模板全片视频的素材库 assetId（backfill 用）。"""
+    res = await session.execute(
+        update(Template).where(Template.id == template_id).values(asset_id=asset_id)
+    )
+    return bool(res.rowcount)
 
 
 # ---------------- 模板同步（demo-templates.json → DB，幂等） ----------------
@@ -197,7 +217,18 @@ def _tpl_row(t: dict) -> dict:
 
 
 async def sync_templates(session, items: list[dict]) -> dict:
-    """整表 upsert：按主键合并，段全删全插（每天原子替换语义）。返回统计。"""
+    """整表 upsert：按主键合并，段全删全插（每天原子替换语义）。返回统计。
+
+    段行重建时按 remote_url 从 video_assets 恢复 asset_id，素材登记不因同步丢失；
+    模板行的 asset_id 不在 _tpl_row 里，upsert 不触碰，天然保留。
+    """
+    seg_asset = {}
+    remote_urls = [clean(s.get("remote", "")) for t in items for s in (t.get("segments") or []) if s.get("remote")]
+    if remote_urls:
+        res = await session.execute(
+            select(VideoAsset.src_url, VideoAsset.asset_id).where(VideoAsset.src_url.in_(remote_urls))
+        )
+        seg_asset = {r.src_url: r.asset_id for r in res if r.asset_id}
     seen = set()
     for t in items:
         row = _tpl_row(t)
@@ -211,10 +242,12 @@ async def sync_templates(session, items: list[dict]) -> dict:
             session.add(Template(**row, segments=[]))
         await session.flush()
         for s in t.get("segments") or []:
+            rurl = clean(s.get("remote", ""))
             session.add(TemplateSegment(
                 template_id=row["id"], seg_index=int(s.get("index", 1)),
                 start_sec=float(s.get("start", 0)), duration_sec=float(s.get("duration", 0)),
-                local_url=clean(s.get("url", "")), remote_url=clean(s.get("remote", "")),
+                local_url=clean(s.get("url", "")), remote_url=rurl,
+                asset_id=seg_asset.get(rurl, ""),
             ))
     # JSON 里已消失且带 addedAt 的（自动采集模板）→ 软下线；人工模板（无 addedAt）不动
     res = await session.execute(select(Template).where(~Template.id.in_(seen) if seen else True))
